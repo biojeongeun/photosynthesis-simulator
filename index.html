@@ -1,0 +1,1004 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>엽록체 광합성 시뮬레이터</title>
+<meta name="description" content="엽록체에서 일어나는 광합성(명반응·탄소 고정 반응)을 직접 클릭하며 탐구하는 고등학교 생명과학 시뮬레이터. 벤슨의 실험 재현, 빛·CO₂ 조건 실험 포함.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="엽록체 광합성 시뮬레이터">
+<meta property="og:description" content="빛 흡수부터 명반응, 탄소 고정 반응까지 직접 클릭하며 탐구하는 광합성 수업 도구">
+<meta property="og:image" content="https://biojeongeun.github.io/photosynthesis-simulator/images/cover.png">
+<meta property="og:url" content="https://biojeongeun.github.io/photosynthesis-simulator/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%BF%3C/text%3E%3C/svg%3E">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f6f5f1; --card:#ffffff; --ink:#1f2421; --ink2:#4b524d; --muted:#7a817c; --line:#e3e1da;
+  --accent:#2e7d4f;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic","Noto Sans CJK KR",system-ui,sans-serif;}
+button{font-family:inherit}
+header{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:14px 22px;background:#16321f;color:#fff}
+header h1{font-size:19px;margin:0;font-weight:900;letter-spacing:-.3px}
+header h1 small{font-weight:400;opacity:.7;font-size:13px;margin-left:8px}
+.tabs{display:flex;gap:6px;margin-left:auto;background:rgba(255,255,255,.1);padding:4px;border-radius:12px}
+.tab{border:0;background:transparent;color:#cfe3d4;padding:8px 16px;border-radius:9px;font-size:14px;font-weight:700;cursor:pointer}
+.tab.on{background:#fff;color:#16321f}
+main{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;padding:16px 22px;max-width:1500px;margin:0 auto}
+@media (max-width:1050px){main{grid-template-columns:1fr}}
+.leftcol{display:flex;flex-direction:column;gap:16px;min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px}
+.stage{position:relative;padding:8px;overflow:hidden}
+#scene{width:100%;height:auto;display:block;user-select:none}
+.legend-strip{display:flex;flex-wrap:wrap;gap:12px;padding:6px 10px 4px;font-size:12px;color:var(--ink2)}
+.legend-strip span{display:inline-flex;align-items:center;gap:5px}
+.dot{width:12px;height:12px;border-radius:50%;display:inline-block}
+.chipk{padding:1px 6px;border-radius:6px;font-size:11px;font-weight:700}
+.hint{font-size:12px;color:var(--muted);padding:0 10px 6px}
+
+.comp{cursor:pointer;transition:opacity .35s}
+.comp:hover .body{filter:brightness(1.12)}
+.dim .comp:not(.hl){opacity:.18}
+.dim .lbl:not(.hl){opacity:.25}
+.dim #stoich{opacity:.25}
+.comp.hl .body{stroke:#ffd43b;stroke-width:3.5}
+.flash .body{animation:flash .5s}
+@keyframes flash{0%{filter:brightness(1.9) drop-shadow(0 0 8px #ffe066)}100%{filter:none}}
+.static-path{fill:none;stroke-linecap:round}
+svg text{font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic","Noto Sans CJK KR",sans-serif}
+
+.panel{padding:18px;display:flex;flex-direction:column;gap:14px;align-self:start}
+.stepno{font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.5px}
+.phase{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px;margin-left:6px}
+.phase.light{background:#fff3bf;color:#7a5b00}
+.phase.dark{background:#e7f0ff;color:#1c4f9c}
+.phase.intro{background:#eee;color:#555}
+.panel h2{margin:4px 0 0;font-size:21px;letter-spacing:-.4px}
+.body-text{font-size:14.5px;line-height:1.75;color:var(--ink2)}
+.body-text b{color:var(--ink)}
+.eq{background:#f4f8f2;border:1px solid #d6e6d4;border-radius:10px;padding:10px 12px;font-size:14px;font-weight:700;text-align:center;line-height:1.7}
+.eq small{font-weight:500;color:var(--muted)}
+.think{border:1px dashed #c9c5b8;border-radius:10px;padding:10px 12px;font-size:13.5px}
+.think .q{font-weight:700}
+.think .a{margin-top:6px;color:var(--accent);display:none}
+.think.open .a{display:block}
+.think button{margin-top:6px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 10px;font-size:12px;cursor:pointer}
+.nav{display:flex;gap:8px}
+.btn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 14px;font-size:14px;font-weight:700;cursor:pointer;color:var(--ink)}
+.btn:hover{background:#f2f1ec}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;flex:1}
+.btn.primary:hover{background:#256a42}
+.btn.on{background:#16321f;color:#fff;border-color:#16321f}
+.steplist{display:flex;flex-wrap:wrap;gap:5px}
+.steplist button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 8px;font-size:12px;cursor:pointer;color:var(--ink2)}
+.steplist button.light{border-left:4px solid #f5c400}
+.steplist button.dark{border-left:4px solid #4a8ee6}
+.steplist button.on{background:#16321f;color:#fff;border-color:#16321f}
+.terms{display:flex;flex-direction:column;gap:7px;margin-top:8px;font-size:13.5px;line-height:1.55}
+.terms div{padding-left:28px;position:relative}
+.terms i{position:absolute;left:0;top:1px;width:20px;height:20px;border-radius:50%;background:#16321f;color:#fff;font-style:normal;font-size:11.5px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.terms i.o{background:#e8590c}
+.terms div>b:first-of-type{margin-right:6px}
+.spec{margin-top:8px;border-radius:8px;overflow:hidden;font-size:11.5px}
+.spec .bar{height:22px;background:linear-gradient(90deg,#5b2a86 0%,#2f4bd6 15%,#2fa4e7 28%,#3cb44b 42%,#b5d334 55%,#f7d21e 64%,#f58b1f 76%,#e3242b 90%,#8a0f12 100%)}
+.spec .marks{display:flex;justify-content:space-between;padding:3px 2px;color:var(--ink2)}
+.spec .abs{display:grid;grid-template-columns:30% 34% 36%;text-align:center;font-weight:700}
+.spec .abs span{padding:3px 0}
+
+.ctl{display:flex;flex-direction:column;gap:6px}
+.ctl label{display:flex;justify-content:space-between;font-size:14px;font-weight:700}
+.ctl label span{font-weight:500;color:var(--muted)}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+.toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13.5px;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
+.toggle small{display:block;color:var(--muted);font-size:11.5px}
+.sw{position:relative;width:42px;height:24px;flex:none}
+.sw input{opacity:0;width:0;height:0}
+.sw i{position:absolute;inset:0;background:#cfd4d0;border-radius:20px;transition:.2s;cursor:pointer}
+.sw i:before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+.sw input:checked+i{background:var(--accent)}
+.sw input:checked+i:before{transform:translateX(18px)}
+.preset{font-size:12.5px;padding:7px 9px}
+.sec-title{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.4px;margin-bottom:-6px}
+.obs{background:#fffbea;border:1px solid #f1e3a6;border-radius:10px;padding:10px 12px;font-size:13.5px;line-height:1.65}
+.obs ul{margin:4px 0 0;padding-left:18px}
+.benson{border:1px solid #d6e6d4;background:#f4f8f2;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;font-size:13px;line-height:1.6}
+.benson .btn{font-size:12.5px;padding:7px 10px;flex:1}
+.benson .btn.run{background:#2e7d4f;color:#fff;border-color:#2e7d4f}
+.pred{border:1px solid #cfe0f7;background:#f5f9ff;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;font-size:13.5px}
+.pred select{font-family:inherit;font-size:13.5px;padding:5px;border-radius:8px;border:1px solid var(--line)}
+.pred .grid{display:grid;grid-template-columns:60px 1fr;gap:6px;align-items:center}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{flex:1;border:0;background:#fff;padding:5px 0;font-size:12.5px;cursor:pointer;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button.on{background:#1c4f9c;color:#fff}
+#predResult{display:none;border-radius:8px;padding:8px 10px;background:#fff;border:1px solid var(--line);line-height:1.6}
+
+.chartcard{padding:14px 16px}
+.chart-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.chart-head h3{margin:0;font-size:15px}
+.series-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:20px;padding:4px 10px;font-size:12.5px;cursor:pointer;color:var(--ink)}
+.series-btn.off{opacity:.4}
+.series-btn i{width:14px;height:3px;border-radius:2px;display:inline-block}
+.chart-wrap{position:relative}
+#chart{width:100%;height:230px;display:block}
+#chart2{width:100%;height:130px;display:block}
+.tip{position:absolute;pointer-events:none;background:#fff;border:1px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.08);border-radius:8px;padding:6px 9px;font-size:12px;display:none;white-space:nowrap;z-index:3}
+.darkkey{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--muted)}
+.darkkey i{width:14px;height:12px;background:#e4e3dd;border-radius:3px;display:inline-block}
+.readouts{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:8px;margin-top:10px}
+.ro{border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+.ro .k{font-size:11.5px;color:var(--muted)}
+.ro .v{font-size:17px;font-weight:700}
+.ro .t{font-size:11px;color:var(--muted)}
+
+#popup{position:absolute;display:none;max-width:300px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.15);padding:12px 14px;font-size:13px;line-height:1.6;z-index:5}
+#popup h4{margin:0 0 4px;font-size:15px}
+#popup .x{position:absolute;right:8px;top:6px;border:0;background:none;font-size:16px;cursor:pointer;color:var(--muted)}
+.hidden{display:none !important}
+footer.copy{max-width:1500px;margin:4px auto 0;padding:14px 22px 22px;display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between;align-items:center;font-size:12.5px;color:var(--muted);border-top:1px solid var(--line)}
+footer.copy .links{display:flex;gap:16px;flex-wrap:wrap}
+footer.copy a{color:var(--ink2);text-decoration:none;font-weight:500}
+footer.copy a:hover{color:var(--accent);text-decoration:underline}
+.speed{display:flex;gap:4px;align-items:center;font-size:12px;color:var(--muted)}
+.speed button{padding:4px 9px;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🌿 엽록체 광합성 시뮬레이터 <small>명반응 · 탄소 고정 반응(캘빈 회로)</small></h1>
+  <div class="tabs" role="tablist">
+    <button class="tab on" id="tabStep" role="tab">① 단계별 탐구</button>
+    <button class="tab" id="tabExp" role="tab">② 조건 실험실</button>
+  </div>
+</header>
+
+<main>
+ <div class="leftcol">
+  <section class="card stage" id="stage">
+    <svg id="scene" viewBox="0 0 1000 600" aria-label="엽록체 타이라코이드 막과 스트로마의 광합성 과정">
+      <defs>
+        <filter id="glow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="3.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <pattern id="lipid" x="0" y="285" width="12" height="50" patternUnits="userSpaceOnUse">
+          <rect width="12" height="50" fill="#f6e3b9"/>
+          <line x1="4" y1="7" x2="4" y2="22" stroke="#d9b877" stroke-width="1.2"/><line x1="8" y1="7" x2="8" y2="22" stroke="#d9b877" stroke-width="1.2"/>
+          <line x1="4" y1="28" x2="4" y2="43" stroke="#d9b877" stroke-width="1.2"/><line x1="8" y1="28" x2="8" y2="43" stroke="#d9b877" stroke-width="1.2"/>
+          <circle cx="6" cy="5" r="4.2" fill="#e8b85b"/><circle cx="6" cy="45" r="4.2" fill="#e8b85b"/>
+        </pattern>
+        <marker id="arr" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5b6b60"/></marker>
+        <marker id="arrB" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2a78d6"/></marker>
+        <radialGradient id="sunG"><stop offset="0" stop-color="#fff7c2"/><stop offset=".6" stop-color="#ffd43b"/><stop offset="1" stop-color="#fab005"/></radialGradient>
+        <radialGradient id="stromaG" cx=".5" cy=".4" r=".8"><stop offset="0" stop-color="#f3f9ec"/><stop offset="1" stop-color="#e2f0d6"/></radialGradient>
+      </defs>
+
+      <rect x="0" y="0" width="1000" height="600" fill="url(#stromaG)"/>
+      <g id="world">
+      <text class="lbl" x="250" y="40" font-size="20" font-weight="900" fill="#3d6b46" opacity=".55">스트로마</text>
+      <text class="lbl" x="250" y="60" font-size="12" fill="#3d6b46" opacity=".8">H⁺ 농도 낮음 · 탄소 고정 반응이 일어나는 곳</text>
+
+      <!-- sun -->
+      <g id="sun" class="comp" data-id="sun">
+        <g stroke="#fab005" stroke-width="3" stroke-linecap="round">
+          <line x1="62" y1="16" x2="62" y2="4"/><line x1="62" y1="104" x2="62" y2="116"/><line x1="18" y1="60" x2="6" y2="60"/><line x1="106" y1="60" x2="118" y2="60"/>
+          <line x1="31" y1="29" x2="22" y2="20"/><line x1="93" y1="91" x2="102" y2="100"/><line x1="93" y1="29" x2="102" y2="20"/><line x1="31" y1="91" x2="22" y2="100"/>
+        </g>
+        <circle class="body" cx="62" cy="60" r="34" fill="url(#sunG)"/>
+        <text x="62" y="58" text-anchor="middle" font-size="12" font-weight="900" fill="#7a5b00">빛</text>
+        <text x="62" y="72" text-anchor="middle" font-size="10" font-weight="700" fill="#7a5b00">에너지</text>
+      </g>
+      <g id="sunOff" opacity="0"><circle cx="62" cy="60" r="34" fill="#868e96"/><text x="62" y="65" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">어둠</text></g>
+
+      <!-- thylakoid -->
+      <g id="thylakoid" class="comp" data-id="thylakoid">
+        <rect class="body" x="30" y="285" width="650" height="280" rx="46" fill="url(#lipid)" stroke="#c9a15a" stroke-width="1.5"/>
+        <rect x="60" y="335" width="590" height="200" rx="24" fill="#dcecfb" stroke="#c9a15a" stroke-width="1.2"/>
+      </g>
+      <text class="lbl" x="300" y="522" font-size="15" font-weight="900" fill="#2b5c8a" opacity=".6">타이라코이드 내부</text>
+      <text class="lbl" x="300" y="505" font-size="11" fill="#2b5c8a" opacity=".8">H⁺ 농도 높음</text>
+      <text class="lbl" x="520" y="582" font-size="11" fill="#8a6a2c">▲ 타이라코이드 막 (그라나)</text>
+
+      <g id="hdots"></g>
+
+      <path id="eguide" class="static-path" d="M132,266 L160,236 L205,260 L220,300 L300,312 L330,340 L370,345 L400,330 M400,266 L420,225 L450,211 L540,211" stroke="#f0c419" stroke-width="2.5" stroke-dasharray="5 5" opacity=".6"/>
+      <path id="cycguide" class="static-path" d="M400,266 L380,232 L300,240 L250,262 L220,300" stroke="#2a78d6" stroke-width="2.5" stroke-dasharray="3 6" opacity="0"/>
+
+      <!-- 광계 II -->
+      <g class="comp" id="c-psii" data-id="psii">
+        <ellipse cx="72" cy="312" rx="15" ry="32" fill="#74b78a" stroke="#2e7d4f"/>
+        <ellipse cx="182" cy="312" rx="11" ry="28" fill="#74b78a" stroke="#2e7d4f"/>
+        <rect class="body" x="94" y="248" width="76" height="106" rx="14" fill="#2e7d4f"/>
+        <text x="132" y="300" text-anchor="middle" font-size="13.5" font-weight="900" fill="#fff">광계 Ⅱ</text>
+        <circle cx="132" cy="327" r="15" fill="#b2f2bb" stroke="#fff" stroke-width="1.5"/>
+        <text x="132" y="331" text-anchor="middle" font-size="9.5" font-weight="900" fill="#1b4d2e">P680</text>
+      </g>
+      <g class="comp" id="c-acc2" data-id="acc">
+        <rect class="body" x="100" y="253" width="64" height="27" rx="6" fill="#d3f9d8"/>
+        <text x="132" y="264" text-anchor="middle" font-size="8.5" font-weight="700" fill="#1b4d2e">1차 전자</text>
+        <text x="132" y="275" text-anchor="middle" font-size="8.5" font-weight="700" fill="#1b4d2e">수용체</text>
+      </g>
+      <text class="lbl" x="72" y="358" text-anchor="middle" font-size="9" fill="#2e7d4f">집광 복합체</text>
+
+      <!-- 물의 광분해 -->
+      <g class="comp" id="c-water" data-id="water">
+        <rect class="body" x="70" y="403" width="128" height="40" rx="10" fill="#fff" stroke="#4dabf7" stroke-width="1.5"/>
+        <text x="134" y="419" text-anchor="middle" font-size="11" font-weight="700" fill="#1c4f9c">물의 광분해</text>
+        <text x="134" y="435" text-anchor="middle" font-size="9.5" fill="#1c4f9c">H₂O → 2H⁺ + ½O₂ + 2e⁻</text>
+      </g>
+
+      <!-- 전자 전달계 1 -->
+      <g class="comp" id="c-etc" data-id="etc">
+        <rect class="body" x="200" y="272" width="120" height="80" rx="14" fill="#a0522d"/>
+        <text x="260" y="304" text-anchor="middle" font-size="13" font-weight="900" fill="#fff">전자 전달계</text>
+        <text x="260" y="321" text-anchor="middle" font-size="9.5" fill="#ffe8cc">에너지 방출</text>
+        <text x="260" y="335" text-anchor="middle" font-size="9.5" fill="#ffe8cc">→ H⁺ 운반</text>
+      </g>
+
+      <!-- 광계 I -->
+      <g class="comp" id="c-psi" data-id="psi">
+        <ellipse cx="452" cy="312" rx="12" ry="30" fill="#7cc6bd" stroke="#1f7a70"/>
+        <rect class="body" x="362" y="248" width="76" height="106" rx="14" fill="#1f7a70"/>
+        <text x="400" y="300" text-anchor="middle" font-size="13.5" font-weight="900" fill="#fff">광계 Ⅰ</text>
+        <circle cx="400" cy="327" r="15" fill="#c3fae8" stroke="#fff" stroke-width="1.5"/>
+        <text x="400" y="331" text-anchor="middle" font-size="9.5" font-weight="900" fill="#0b4d45">P700</text>
+      </g>
+      <g class="comp" id="c-acc1" data-id="acc">
+        <rect class="body" x="368" y="253" width="64" height="27" rx="6" fill="#c3fae8"/>
+        <text x="400" y="264" text-anchor="middle" font-size="8.5" font-weight="700" fill="#0b4d45">1차 전자</text>
+        <text x="400" y="275" text-anchor="middle" font-size="8.5" font-weight="700" fill="#0b4d45">수용체</text>
+      </g>
+
+      <!-- 전자 전달계 2 -->
+      <g class="comp" id="c-etc2" data-id="etc2">
+        <rect class="body" x="440" y="197" width="78" height="28" rx="10" fill="#a0522d"/>
+        <text x="479" y="215" text-anchor="middle" font-size="10.5" font-weight="900" fill="#fff">전자 전달계</text>
+      </g>
+      <!-- NADPH 생성 -->
+      <g class="comp" id="c-nadp" data-id="nadp">
+        <rect class="body" x="526" y="195" width="66" height="32" rx="10" fill="#7a4fbf"/>
+        <text x="559" y="208" text-anchor="middle" font-size="8.5" font-weight="900" fill="#fff">NADP⁺ + H⁺</text>
+        <text x="559" y="221" text-anchor="middle" font-size="8.5" font-weight="900" fill="#fff">→ NADPH</text>
+      </g>
+
+      <!-- ATP 합성 효소 -->
+      <g class="comp" id="c-atps" data-id="atps">
+        <rect class="body" x="604" y="284" width="52" height="54" rx="9" fill="#9c7a4a"/>
+        <g id="rotor"><line x1="630" y1="290" x2="630" y2="332" stroke="#fff" stroke-width="2"/><line x1="612" y1="311" x2="648" y2="311" stroke="#fff" stroke-width="2"/></g>
+        <rect x="625" y="248" width="10" height="38" fill="#9c7a4a"/>
+        <circle class="body" cx="630" cy="222" r="31" fill="#c49a5c"/>
+        <text x="630" y="219" text-anchor="middle" font-size="10.5" font-weight="900" fill="#fff">ATP</text>
+        <text x="630" y="232" text-anchor="middle" font-size="10.5" font-weight="900" fill="#fff">합성 효소</text>
+      </g>
+
+      <text class="lbl" x="172" y="592" font-size="11" fill="#1c4f9c">O₂ → 엽록체 밖으로 방출</text>
+
+      <!-- 캘빈 회로 -->
+      <g id="calvinG">
+        <g class="comp" id="c-calvin" data-id="calvin">
+          <circle class="body" cx="840" cy="330" r="105" fill="none" stroke="#b9cfe8" stroke-width="16" opacity=".55"/>
+        </g>
+        <path id="arcFix" class="static-path" stroke="#2a78d6" stroke-width="3" marker-end="url(#arrB)"/>
+        <path id="arcRed1" class="static-path" stroke="#2a78d6" stroke-width="3" marker-end="url(#arrB)"/>
+        <path id="arcRed2" class="static-path" stroke="#2a78d6" stroke-width="3" marker-end="url(#arrB)"/>
+        <path id="arcReg" class="static-path" stroke="#2a78d6" stroke-width="3" marker-end="url(#arrB)"/>
+        <text class="lbl" x="840" y="324" text-anchor="middle" font-size="17" font-weight="900" fill="#1c4f9c">캘빈 회로</text>
+        <text class="lbl" x="840" y="342" text-anchor="middle" font-size="11" fill="#1c4f9c">(탄소 고정 반응)</text>
+
+        <g class="comp" id="c-co2" data-id="co2">
+          <line x1="840" y1="104" x2="840" y2="194" stroke="#5b6b60" stroke-width="2" stroke-dasharray="4 4" marker-end="url(#arr)"/>
+          <rect class="body" x="808" y="74" width="64" height="28" rx="14" fill="#495057"/>
+          <text x="840" y="93" text-anchor="middle" font-size="13" font-weight="900" fill="#fff">CO₂</text>
+          <text x="880" y="92" font-size="10" fill="#5b6b60">투입 (기공으로 흡수)</text>
+        </g>
+        <g class="comp" id="c-rubisco" data-id="rubisco">
+          <rect class="body" x="808" y="196" width="64" height="22" rx="11" fill="#fff" stroke="#2a78d6"/>
+          <text x="840" y="211" text-anchor="middle" font-size="11" font-weight="700" fill="#1c4f9c">루비스코</text>
+        </g>
+
+        <g class="comp" id="c-rubp" data-id="rubp">
+          <circle class="body" id="n-rubp" cx="765.8" cy="255.8" r="28" fill="#2a78d6"/>
+          <text x="765.8" y="254" text-anchor="middle" font-size="12.5" font-weight="900" fill="#fff">RuBP</text>
+          <text x="765.8" y="267" text-anchor="middle" font-size="9" fill="#dbe8fb" id="t-rubp">C₅</text>
+        </g>
+        <g class="comp" id="c-pg" data-id="pg">
+          <circle class="body" id="n-pg" cx="914.2" cy="255.8" r="28" fill="#eb6834"/>
+          <text x="914.2" y="254" text-anchor="middle" font-size="12.5" font-weight="900" fill="#fff">3PG</text>
+          <text x="914.2" y="267" text-anchor="middle" font-size="9" fill="#fde3d6" id="t-pg">C₃</text>
+        </g>
+        <g class="comp" id="c-dpga" data-id="dpga">
+          <circle class="body" id="n-dpga" cx="941.4" cy="357.2" r="28" fill="#7048e8"/>
+          <text x="941.4" y="355" text-anchor="middle" font-size="12" font-weight="900" fill="#fff">DPGA</text>
+          <text x="941.4" y="368" text-anchor="middle" font-size="9" fill="#e5dbff" id="t-dpga">C₃</text>
+        </g>
+        <g class="comp" id="c-pgal" data-id="pgal">
+          <circle class="body" id="n-pgal" cx="840" cy="435" r="28" fill="#0b7285"/>
+          <text x="840" y="433" text-anchor="middle" font-size="12.5" font-weight="900" fill="#fff">PGAL</text>
+          <text x="840" y="446" text-anchor="middle" font-size="9" fill="#d0f0f5" id="t-pgal">C₃</text>
+        </g>
+
+        <g class="lbl" font-size="10.5" font-weight="700" fill="#1c4f9c">
+          <text x="900" y="196">1단계 탄소 고정</text>
+          <text x="996" y="478" text-anchor="end">2단계 3PG 환원</text>
+          <text x="690" y="488">3단계 RuBP 재생성</text>
+        </g>
+        <g id="stoich" font-size="9.5" fill="#33413a" font-weight="700">
+          <text x="812" y="128" text-anchor="end">3 CO₂</text>
+          <text x="728" y="230" text-anchor="middle">3 RuBP</text>
+          <text x="958" y="226" text-anchor="middle">6 3PG</text>
+          <text x="996" y="288" text-anchor="end">6 ATP</text><text x="996" y="300" text-anchor="end">→ 6 ADP</text>
+          <text x="996" y="404" text-anchor="end">6 NADPH</text><text x="996" y="416" text-anchor="end">→ 6 NADP⁺</text>
+          <text x="890" y="472" text-anchor="middle">6 PGAL</text>
+          <text x="764" y="458" text-anchor="middle">5 PGAL</text>
+          <text x="690" y="412">3 ATP → 3 ADP</text>
+          <text x="868" y="508" text-anchor="end">1 PGAL</text>
+        </g>
+
+        <g class="comp" id="c-glu" data-id="glu">
+          <path d="M858,462 Q890,510 925,540" class="static-path" stroke="#2b8a3e" stroke-width="2.5" marker-end="url(#arr)"/>
+          <rect class="body" x="880" y="540" width="112" height="44" rx="12" fill="#2b8a3e"/>
+          <text x="936" y="559" text-anchor="middle" font-size="12.5" font-weight="900" fill="#fff">포도당</text>
+          <text x="936" y="575" text-anchor="middle" font-size="10" fill="#d3f9d8" id="t-glu">PGAL 2분자 → 1분자</text>
+        </g>
+      </g>
+
+      <path class="static-path" d="M662,205 Q900,110 944,300" stroke="#1baf7a" stroke-width="2" stroke-dasharray="2 6" opacity=".7"/>
+      <path class="static-path" d="M592,200 Q790,80 985,230 Q1000,400 906,414" stroke="#d99a00" stroke-width="2" stroke-dasharray="2 6" opacity=".7"/>
+
+      <g id="fx"></g>
+      </g>
+
+      <!-- 개관 -->
+      <g id="overview" opacity="0" pointer-events="none">
+        <rect x="30" y="50" width="940" height="520" rx="22" fill="#fff" stroke="#d8d5ca" opacity=".98"/>
+        <text x="60" y="88" font-size="20" font-weight="900" fill="#16321f">엽록체의 구조</text>
+        <text x="60" y="108" font-size="12" fill="#5b6b60">번호를 오른쪽 설명란과 맞춰 보세요</text>
+        <!-- 외막 / 내막 -->
+        <ellipse cx="420" cy="300" rx="300" ry="175" fill="#d6ecc8" stroke="#2e7d4f" stroke-width="3.5"/>
+        <ellipse cx="420" cy="300" rx="280" ry="155" fill="#eef7e6" stroke="#2e7d4f" stroke-width="3"/>
+        <g id="grana"></g>
+        <!-- 그라나 강조 -->
+        <rect x="455" y="257" width="90" height="86" rx="10" fill="none" stroke="#e8590c" stroke-width="2.5" stroke-dasharray="6 4"/>
+        <!-- 확대 인셋 -->
+        <g>
+          <line x1="565" y1="380" x2="742" y2="402" stroke="#868e96" stroke-width="1.5" stroke-dasharray="4 4"/>
+          <line x1="565" y1="390" x2="742" y2="548" stroke="#868e96" stroke-width="1.5" stroke-dasharray="4 4"/>
+          <rect x="561" y="376" width="78" height="18" rx="7" fill="none" stroke="#868e96" stroke-width="2"/>
+          <rect x="742" y="400" width="208" height="150" rx="14" fill="#fff" stroke="#adb5bd" stroke-width="1.5"/>
+          <text x="846" y="420" text-anchor="middle" font-size="11.5" font-weight="700" fill="#495057">확대: 타이라코이드 1개의 단면</text>
+          <rect x="762" y="448" width="168" height="70" rx="35" fill="#e8b85b" stroke="#b07d26" stroke-width="1.5"/>
+          <rect x="773" y="459" width="146" height="48" rx="24" fill="#dcecfb" stroke="#b07d26" stroke-width="1"/>
+          <text x="846" y="487" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1c4f9c">타이라코이드 내부</text>
+          <text x="846" y="540" text-anchor="middle" font-size="10" fill="#5b6b60">막에 광계·전자 전달계·ATP 합성 효소</text>
+          <line x1="808" y1="440" x2="790" y2="452" stroke="#16321f" stroke-width="1.5"/>
+        </g>
+        <!-- 오른쪽 위 요약 -->
+        <g>
+          <rect x="742" y="140" width="208" height="92" rx="12" fill="#f4f8f2" stroke="#d6e6d4"/>
+          <text x="756" y="164" font-size="12" font-weight="900" fill="#16321f">어디서 무엇이 일어날까?</text>
+          <rect x="756" y="176" width="10" height="10" rx="2" fill="#4caf62"/><text x="772" y="185" font-size="11.5" fill="#33413a"><tspan font-weight="700">타이라코이드 막</tspan> → 명반응</text>
+          <rect x="756" y="198" width="10" height="10" rx="2" fill="#eef7e6" stroke="#2e7d4f"/><text x="772" y="207" font-size="11.5" fill="#33413a"><tspan font-weight="700">스트로마</tspan> → 탄소 고정 반응</text>
+        </g>
+        <!-- 번호 라벨 -->
+        <g font-size="13" font-weight="900" fill="#16321f" id="ovLabels">
+          <line x1="96" y1="186" x2="137" y2="236" stroke="#16321f" stroke-width="1.5"/><circle cx="137" cy="236" r="3.5" fill="#16321f"/>
+          <circle cx="62" cy="180" r="11" fill="#16321f"/><text x="62" y="185" text-anchor="middle" fill="#fff" font-size="12">1</text><text x="78" y="185" font-size="13.5">외막</text>
+
+          <line x1="96" y1="418" x2="157" y2="353" stroke="#16321f" stroke-width="1.5"/><circle cx="157" cy="353" r="3.5" fill="#16321f"/>
+          <circle cx="62" cy="424" r="11" fill="#16321f"/><text x="62" y="429" text-anchor="middle" fill="#fff" font-size="12">2</text><text x="78" y="429" font-size="13.5">내막</text>
+
+          <line x1="470" y1="512" x2="470" y2="440" stroke="#16321f" stroke-width="1.5"/><circle cx="470" cy="440" r="3.5" fill="#16321f"/>
+          <circle cx="440" cy="524" r="11" fill="#16321f"/><text x="440" y="529" text-anchor="middle" fill="#fff" font-size="12">3</text><text x="456" y="529" font-size="13.5">스트로마</text>
+
+          <line x1="500" y1="128" x2="500" y2="257" stroke="#e8590c" stroke-width="1.5"/>
+          <circle cx="478" cy="120" r="11" fill="#e8590c"/><text x="478" y="125" text-anchor="middle" fill="#fff" font-size="12">4</text><text x="494" y="125" font-size="13.5" fill="#c2410c">그라나</text>
+
+          <line x1="250" y1="512" x2="330" y2="402" stroke="#16321f" stroke-width="1.5"/><circle cx="330" cy="402" r="3.5" fill="#16321f"/>
+          <circle cx="196" cy="524" r="11" fill="#16321f"/><text x="196" y="529" text-anchor="middle" fill="#fff" font-size="12">5</text><text x="212" y="529" font-size="13.5">타이라코이드</text>
+
+          <circle cx="770" cy="436" r="10" fill="#16321f"/><text x="770" y="440.5" text-anchor="middle" fill="#fff" font-size="11">6</text><text x="784" y="440" font-size="12.5">타이라코이드 막</text>
+        </g>
+      </g>
+    </svg>
+    <div id="popup"><button class="x" aria-label="닫기">×</button><h4></h4><div class="c"></div></div>
+    <div class="legend-strip">
+      <span><i class="dot" style="background:#ffe066;box-shadow:0 0 6px #fab005"></i>빛에너지</span>
+      <span><i class="dot" style="background:#ffd43b;border:1px solid #b08900"></i>전자 e⁻</span>
+      <span><i class="dot" style="background:#e03131"></i>H⁺</span>
+      <span><i class="dot" style="background:#fff;border:2px solid #4dabf7"></i>O₂</span>
+      <span><b class="chipk" style="background:#1baf7a;color:#fff">ATP</b><b class="chipk" style="background:#bfeee0;color:#145c42">ADP</b></span>
+      <span><b class="chipk" style="background:#eda100;color:#3b2a00">NADPH</b><b class="chipk" style="background:#fbe3a8;color:#5c4300">NADP⁺</b></span>
+      <span><b class="chipk" style="background:#495057;color:#fff">CO₂</b></span>
+    </div>
+    <div class="hint">💡 그림 속 광계, 1차 전자 수용체, 전자 전달계, ATP 합성 효소, RuBP 등을 클릭하면 설명이 나옵니다.</div>
+  </section>
+
+  <section class="card chartcard hidden" id="chartCard">
+    <div class="chart-head">
+      <h3>스트로마 속 물질의 양 (상댓값)</h3>
+      <div id="seriesBtns" class="row"></div>
+      <span class="darkkey"><i></i>빛 없음 구간</span>
+      <div class="speed" style="margin-left:auto">속도
+        <button class="btn" data-s="0">❚❚ 정지</button><button class="btn on" data-s="1">1×</button><button class="btn" data-s="2">2×</button><button class="btn" data-s="4">4×</button>
+        <button class="btn" id="resetBtn">↺ 처음부터</button>
+      </div>
+    </div>
+    <div class="chart-wrap"><canvas id="chart"></canvas><div class="tip" id="tip"></div></div>
+    <div class="chart-head" style="margin:12px 0 4px"><h3>광합성 속도 (CO₂ 고정 속도, 정상 조건 = 100)</h3></div>
+    <div class="chart-wrap"><canvas id="chart2"></canvas><div class="tip" id="tip2"></div></div>
+    <div class="readouts" id="readouts"></div>
+  </section>
+ </div>
+
+  <aside class="card panel" id="stepPanel">
+    <div>
+      <div class="stepno" id="sNo"></div>
+      <h2 id="sTitle"></h2>
+    </div>
+    <div class="body-text" id="sBody"></div>
+    <div class="eq" id="sEq"></div>
+    <div class="think" id="sThink"><div class="q"></div><div class="a"></div><button>정답 보기</button></div>
+    <div class="nav">
+      <button class="btn" id="prevBtn">◀ 이전</button>
+      <button class="btn primary" id="nextBtn">다음 단계 ▶</button>
+      <button class="btn" id="autoBtn" title="자동 재생">⏵ 자동</button>
+    </div>
+    <div class="steplist" id="stepList"></div>
+  </aside>
+
+  <aside class="card panel hidden" id="expPanel">
+    <div class="sec-title">환경 조건</div>
+    <div class="ctl">
+      <label>☀️ 빛의 세기 <span id="lightVal">100%</span></label>
+      <input type="range" id="light" min="0" max="100" value="100">
+    </div>
+    <div class="ctl">
+      <label>🫧 CO₂ 농도 <span id="co2Val">100%</span></label>
+      <input type="range" id="co2" min="0" max="100" value="100">
+    </div>
+    <div class="toggle">
+      <div>명반응 산물(ATP·NADPH) 공급 차단<small>빛이 있어도 ATP·NADPH가 탄소 고정 반응에 쓰이지 못하게 함</small></div>
+      <label class="sw"><input type="checkbox" id="block"><i></i></label>
+    </div>
+    <div class="toggle">
+      <div>ATP·NADPH 직접 공급<small>빛이 없어도 명반응 산물을 넣어 줌</small></div>
+      <label class="sw"><input type="checkbox" id="supply"><i></i></label>
+    </div>
+    <div class="sec-title">빠른 실험 설정</div>
+    <div class="row">
+      <button class="btn preset" data-p="normal">정상 (빛 O, CO₂ O)</button>
+      <button class="btn preset" data-p="dark">빛 차단</button>
+      <button class="btn preset" data-p="noco2">CO₂ 차단</button>
+      <button class="btn preset" data-p="block">명반응 산물 공급 차단</button>
+      <button class="btn preset" data-p="darksupply">어둠 + ATP·NADPH 공급</button>
+    </div>
+    <div class="obs" id="obs"></div>
+
+    <div class="benson">
+      <b>🔬 교과서 탐구: 벤슨의 실험 (1949)</b>
+      <div>암실에 오래 둔 식물에 빛과 CO₂를 따로 또는 함께 공급하며 광합성 속도를 측정합니다. 각 구간은 25초씩 자동으로 바뀝니다.</div>
+      <div class="row">
+        <button class="btn run" data-b="ga">(가) A→B→C 재현</button>
+        <button class="btn run" data-b="na">(나) D→E→F 재현</button>
+      </div>
+      <div style="font-size:12px;color:#4b524d">(가) A 빛 없음·CO₂ 공급 → B 빛 있음·CO₂ 차단 → C 빛 없음·CO₂ 공급<br>(나) D 빛 없음·CO₂ 공급 → E 빛 있음·CO₂ 차단 → F 빛 있음·CO₂ 공급</div>
+    </div>
+
+    <div class="pred">
+      <b>🔮 예측하고 확인하기</b>
+      <div>현재 상태에서 아래 조건을 바꾸면 스트로마의 RuBP와 3PG의 양은 어떻게 변할까요?</div>
+      <select id="predScenario">
+        <option value="lightoff">빛을 끈다</option>
+        <option value="co2off">CO₂ 공급을 끊는다</option>
+        <option value="lighton">빛을 다시 켠다</option>
+        <option value="co2on">CO₂를 다시 공급한다</option>
+      </select>
+      <div class="grid">
+        <span>RuBP</span><div class="seg" data-k="rubp"><button data-v="up">증가 ▲</button><button data-v="down">감소 ▼</button><button data-v="same">변화 없음</button></div>
+        <span>3PG</span><div class="seg" data-k="pg"><button data-v="up">증가 ▲</button><button data-v="down">감소 ▼</button><button data-v="same">변화 없음</button></div>
+      </div>
+      <button class="btn" id="predGo" style="background:#1c4f9c;color:#fff;border-color:#1c4f9c">예측 확인 실험 시작</button>
+      <div id="predResult"></div>
+    </div>
+  </aside>
+</main>
+
+<footer class="copy">
+  <span>Copyright © 2026 jeongniissam. All rights reserved.</span>
+  <span class="links">
+    <a href="https://github.com/biojeongeun" target="_blank" rel="noopener">GitHub: github.com/biojeongeun</a>
+    <a href="https://www.instagram.com/jeongniissam/" target="_blank" rel="noopener">Instagram: @jeongniissam</a>
+  </span>
+</footer>
+
+<script>
+(()=>{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const NS='http://www.w3.org/2000/svg';
+const svg=$('#scene'), fx=$('#fx'), world=$('#world');
+
+/* ---------- geometry ---------- */
+const bez=(a,b,c,n=24)=>{const o=[];for(let i=0;i<=n;i++){const t=i/n,u=1-t;o.push([u*u*a[0]+2*u*t*b[0]+t*t*c[0],u*u*a[1]+2*u*t*b[1]+t*t*c[1]]);}return o;};
+const CX=840,CY=330,R=105;
+const arc=(a0,a1,n=30)=>{const o=[];for(let i=0;i<=n;i++){const a=(a0+(a1-a0)*i/n)*Math.PI/180;o.push([CX+R*Math.cos(a),CY+R*Math.sin(a)]);}return o;};
+const cat=(...ps)=>{const o=[...ps[0]];for(const p of ps.slice(1))o.push(...p.slice(1));return o;};
+function prep(pts){const L=[0];for(let i=1;i<pts.length;i++)L.push(L[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));return{pts,L,T:L[L.length-1]};}
+function at(p,t){const d=t*p.T;let i=1;while(i<p.L.length-1&&p.L[i]<d)i++;const s=p.L[i]-p.L[i-1]||1,f=(d-p.L[i-1])/s;const a=p.pts[i-1],b=p.pts[i];return[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f];}
+const toD=pts=>'M'+pts.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' L');
+
+const raw={
+  ph2:[[56,78],[70,290]], ph2b:[[84,82],[180,290]], ph1:[[90,78],[450,290]],
+  en2:[[76,312],[132,327]], en2b:[[178,312],[132,327]], en1:[[448,312],[400,327]],
+  water_e:[[134,405],[132,342]],
+  e_ps2:[[132,327],[132,267]],
+  e_to_etc:[[132,266],[160,236],[205,260],[220,300]],
+  e_etc:[[220,300],[300,312]],
+  e_to_p700:[[300,312],[330,340],[370,345],[400,330]],
+  e_ps1:[[400,327],[400,267]],
+  e_to_etc2:[[400,266],[420,225],[450,211]],
+  e_etc2:[[450,211],[512,211]],
+  e_nadp:[[512,211],[540,211]],
+  e_back:[[400,266],[380,232],[300,240],[250,262],[220,300]],
+  h_pump:[[260,212],[260,300],[260,398]],
+  h_water:[[134,445],[195,470]],
+  h_atps:[[630,420],[630,330],[630,262],[675,246]],
+  h_nadp:[[600,168],[565,203]],
+  o2:[[134,445],[105,490],[150,545],[165,600]],
+  nadp_in:[[520,160],[555,203]],
+  nadph_out:[[559,211],[580,168]],
+  adp_in:[[700,148],[640,196]],
+  atp_out:[[630,196],[660,150]],
+  atp_red:bez([660,150],[930,120],[944,302]),
+  nadph_red:cat(bez([580,168],[760,80],[985,230]),bez([985,230],[1000,400],[906,414])),
+  atp_reg:bez([655,165],[690,270],[741,366]),
+  adp_back:bez([944,318],[800,330],[700,150]),
+  nadp_back:bez([905,412],[760,330],[560,165]),
+  adp_back2:bez([741,380],[690,290],[700,150]),
+  co2:[[840,104],[840,226]],
+  fix:arc(241,299), red1:arc(331,359), red2:arc(31,74), reg:arc(106,209),
+  glu:[[855,462],[890,510],[925,540]],
+};
+raw.e_full=cat(raw.water_e,raw.e_ps2,raw.e_to_etc,raw.e_etc,raw.e_to_p700,raw.e_ps1,raw.e_to_etc2,raw.e_etc2,raw.e_nadp);
+raw.e_ps2full=cat(raw.e_ps2,raw.e_to_etc);
+raw.e_mid=cat(raw.e_etc,raw.e_to_p700);
+raw.e_ps1full=cat(raw.e_ps1,raw.e_to_etc2);
+raw.e_cyc=cat(raw.e_ps1,raw.e_back,raw.e_etc,raw.e_to_p700);
+const P={};for(const k in raw)P[k]=prep(raw[k]);
+$('#arcFix').setAttribute('d',toD(raw.fix));$('#arcRed1').setAttribute('d',toD(raw.red1));$('#arcRed2').setAttribute('d',toD(raw.red2));$('#arcReg').setAttribute('d',toD(raw.reg));
+
+(()=>{const ST=[[250,300],[360,240],[360,370],[500,300],[615,258],[600,355]];
+  let h='<g stroke="#5fb873" stroke-width="5" stroke-linecap="round" fill="none"><path d="M285,300 L325,252 M285,302 L325,358 M395,242 L465,290 M395,368 L465,312 M535,296 L580,260 M535,312 L565,345 M215,300 L178,300 M650,258 L675,262"/></g>';
+  for(const [x,y] of ST){for(let i=0;i<6;i++){const hl=(x===360&&y===370&&i===5);h+=`<rect x="${x-35}" y="${y-35+i*12}" width="70" height="10" rx="5" fill="${hl?'#8ce99a':'#3f9d55'}" stroke="${hl?'#16321f':'#1f5e33'}" stroke-width="${hl?2:.8}"/>`;}}
+  $('#grana').innerHTML=h;})();
+
+/* ---------- H+ in thylakoid interior ---------- */
+const hdots=[];
+for(let i=0;i<60&&hdots.length<40;i++){const x=80+Math.random()*540,y=352+Math.random()*125;if(x>62&&x<205&&y>395)continue;if(x>280&&x<430&&y>490)continue;
+  const g=document.createElementNS(NS,'g');g.innerHTML=`<circle cx="${x}" cy="${y}" r="6" fill="#e03131" opacity=".85"/><text x="${x}" y="${y+2.5}" text-anchor="middle" font-size="6.5" font-weight="700" fill="#fff">H⁺</text>`;g.style.transition='opacity .4s';g.style.opacity=0;$('#hdots').appendChild(g);hdots.push(g);}
+let hCount=0;
+function showH(n){hCount=Math.max(0,Math.min(hdots.length,Math.round(n)));hdots.forEach((g,i)=>g.style.opacity=i<hCount?1:0);}
+
+/* ---------- tokens ---------- */
+const KIND={
+  photon:{r:7,fill:'#ffe066',stroke:'#fab005',glow:1},
+  energy:{r:5,fill:'#ff922b',glow:1},
+  e:{r:6,fill:'#ffd43b',stroke:'#b08900',t:'e⁻',tc:'#5c4300'},
+  h:{r:6.5,fill:'#e03131',t:'H⁺',tc:'#fff'},
+  o2:{r:9,fill:'#fff',stroke:'#4dabf7',t:'O₂',tc:'#1c4f9c'},
+  h2o:{chip:'H₂O',fill:'#a5d8ff',tc:'#0b3d6b'},
+  atp:{chip:'ATP',fill:'#1baf7a',tc:'#fff'}, adp:{chip:'ADP+Pi',fill:'#bfeee0',tc:'#145c42'},
+  nadph:{chip:'NADPH',fill:'#eda100',tc:'#3b2a00'}, nadp:{chip:'NADP⁺',fill:'#fbe3a8',tc:'#5c4300'},
+  co2:{chip:'CO₂',fill:'#495057',tc:'#fff'}, rubp:{chip:'RuBP',fill:'#2a78d6',tc:'#fff'},
+  pg:{chip:'3PG',fill:'#eb6834',tc:'#fff'}, dpga:{chip:'DPGA',fill:'#7048e8',tc:'#fff'}, pgal:{chip:'PGAL',fill:'#0b7285',tc:'#fff'}, glu:{chip:'포도당',fill:'#2b8a3e',tc:'#fff'},
+};
+let tokens=[];
+function spawn(kind,path,dur,opts={}){
+  if(tokens.length>260)return;
+  const k=KIND[kind];const g=document.createElementNS(NS,'g');
+  if(k.chip){const label=opts.label||k.chip;const w=label.length*6.4+12;g.innerHTML=`<rect x="${-w/2}" y="-9" width="${w}" height="18" rx="9" fill="${k.fill}" stroke="#fff" stroke-width="1.2"/><text y="4" text-anchor="middle" font-size="10" font-weight="900" fill="${k.tc}">${label}</text>`;}
+  else g.innerHTML=`<circle r="${k.r}" fill="${k.fill}" ${k.stroke?`stroke="${k.stroke}" stroke-width="1.3"`:''} ${k.glow?'filter="url(#glow)"':''}/>${k.t?`<text y="2.5" text-anchor="middle" font-size="${kind==='o2'?8:6.5}" font-weight="900" fill="${k.tc}">${k.t}</text>`:''}`;
+  fx.appendChild(g);
+  const tk={g,p:P[path],dur,t:-(opts.delay||0),done:opts.done,start:opts.start,started:false};
+  const [x,y]=at(tk.p,0);g.setAttribute('transform',`translate(${x},${y})`);g.style.opacity=0;
+  tokens.push(tk);
+}
+function clearTokens(){tokens.forEach(t=>t.g.remove());tokens=[];}
+function stepTokens(dms){
+  for(const tk of tokens){
+    tk.t+=dms;if(tk.t<0)continue;
+    if(!tk.started){tk.started=true;tk.g.style.opacity=1;tk.start&&tk.start();}
+    const f=Math.min(1,tk.t/tk.dur);const e=f<.5?2*f*f:1-Math.pow(-2*f+2,2)/2;
+    const [x,y]=at(tk.p,e*.9+f*.1);tk.g.setAttribute('transform',`translate(${x.toFixed(1)},${y.toFixed(1)})`);
+    if(f>.85)tk.g.style.opacity=(1-f)/.15;
+    if(f>=1){tk.dead=true;tk.g.remove();tk.done&&tk.done();}
+  }
+  tokens=tokens.filter(t=>!t.dead);
+}
+const flash=id=>{const el=$('#c-'+id);if(!el)return;el.classList.remove('flash');void el.getBBox();el.classList.add('flash');};
+const photon2=()=>spawn('photon','ph2',900,{done:()=>spawn('energy','en2',500,{done:()=>flash('psii')})});
+const photon2b=()=>spawn('photon','ph2b',900,{done:()=>spawn('energy','en2b',500,{done:()=>flash('psii')})});
+const photon1=()=>spawn('photon','ph1',1000,{done:()=>spawn('energy','en1',500,{done:()=>flash('psi')})});
+
+/* ---------- info popups ---------- */
+const INFO={
+  sun:['빛에너지','엽록소는 주로 <b>청자색광</b>과 <b>적색광</b>을 흡수하고, 녹색광은 거의 흡수하지 않고 반사하거나 통과시킵니다. 그래서 잎이 녹색으로 보입니다.'],
+  thylakoid:['타이라코이드','엽록체 안의 납작한 주머니 모양 구조로, 여러 개가 쌓여 <b>그라나</b>를 이룹니다. <b>타이라코이드 막</b>에 광계, 전자 전달계, ATP 합성 효소가 있어 <b>명반응</b>이 일어납니다.'],
+  psii:['광계 Ⅱ (반응 중심 색소: P680)','광합성 색소와 전자 수용체가 모여 빛을 흡수하는 단백질 복합체입니다. <b>집광 복합체</b>(엽록소 a, 엽록소 b, 보조 색소)가 흡수한 빛에너지를 <b>반응 중심 색소</b>로 전달합니다. 반응 중심 색소는 <b>680nm 파장의 빛을 가장 잘 흡수하는 엽록소 a(P680)</b>입니다.'],
+  psi:['광계 Ⅰ (반응 중심 색소: P700)','반응 중심 색소는 <b>700nm 파장의 빛을 가장 잘 흡수하는 엽록소 a(P700)</b>입니다. 빛에너지를 흡수하면 P700에서 고에너지 전자가 방출됩니다. 산화된 P700은 광계 Ⅱ에서 전자 전달계를 거쳐 온 전자를 받아 환원됩니다.'],
+  acc:['1차 전자 수용체','반응 중심의 엽록소 a(P680, P700)에서 방출된 고에너지 전자를 받아 <b>환원</b>되고, 이 전자를 전자 전달계로 전달한 뒤 다시 <b>산화</b>됩니다.'],
+  water:['물의 광분해','산화된 P680은 물이 분해될 때 방출된 전자를 받아 환원됩니다.<br><b>H₂O → 2H⁺ + ½O₂ + 2e⁻</b><br>이 과정에서 <b>O₂가 발생</b>하며, H⁺는 타이라코이드 내부에 쌓입니다. (루벤: 발생하는 산소는 물에서 유래)'],
+  etc:['전자 전달계','광계 Ⅱ에서 방출된 고에너지 전자는 전자 전달계를 거치는 동안 <b>에너지를 방출</b>합니다. 이 에너지로 일부 운반체가 <b>스트로마에서 타이라코이드 안으로 H⁺를 운반</b>하여 H⁺ 농도 기울기가 형성되고, 이것이 ATP 합성에 이용됩니다.'],
+  etc2:['전자 전달계 (광계 Ⅰ 이후)','광계 Ⅰ에서 방출된 전자는 전자 전달계를 거쳐 최종적으로 <b>NADP⁺</b>에 전달됩니다.'],
+  nadp:['NADPH 생성','광계 Ⅰ에서 방출된 전자가 전자 전달계를 거쳐 <b>NADP⁺</b>에 전달되어 NADP⁺를 <b>NADPH로 환원</b>시킵니다. NADP⁺는 비순환적 전자 흐름의 최종 전자 수용체입니다.'],
+  atps:['ATP 합성 효소','타이라코이드 안의 H⁺가 <b>농도 기울기에 따라</b> ATP 합성 효소를 통해 스트로마로 확산되면서 <b>ADP + Pi → ATP</b>가 합성됩니다. 이를 <b>광인산화</b>라고 합니다.'],
+  calvin:['캘빈 회로 (탄소 고정 반응)','스트로마에서 일어나며, 명반응에서 생성된 ATP와 NADPH를 이용하여 CO₂를 고정해 포도당을 합성합니다. 빛이 직접 필요하지 않아 <b>암반응</b>이라고도 합니다. 캘빈 회로에서 직접 만들어지는 것은 포도당이 아니라 3탄당인 <b>PGAL</b>입니다.'],
+  co2:['이산화 탄소 (CO₂)','기공을 통해 들어와 캘빈 회로에 투입됩니다. PGAL 1분자를 합성하려면 CO₂ 3분자가 고정되어야 하므로 회로가 3회 돌아야 합니다.'],
+  rubisco:['루비스코','CO₂를 5탄소 화합물인 RuBP와 반응시키는 효소입니다. (1단계 탄소 고정)'],
+  rubp:['RuBP (리불로스 2인산, C₅)','5탄소 화합물. CO₂와 반응하여 3PG 2분자가 됩니다. 3단계에서 PGAL로부터 ATP를 사용하여 재생성됩니다.'],
+  pg:['3PG (3-인산 글리세르산, C₃)','탄소 고정으로 만들어진 3탄소 화합물. 2단계에서 ATP와 NADPH를 이용해 PGAL로 환원됩니다.'],
+  dpga:['DPGA (C₃)','3PG가 ATP의 인산을 받아 만들어지는 중간 산물입니다. NADPH에 의해 환원되어 PGAL이 됩니다.<br>6 3PG →(6ATP) 6 DPGA →(6NADPH) 6 PGAL'],
+  pgal:['PGAL (글리세르알데하이드 3-인산, C₃)','캘빈 회로에서 직접 만들어지는 3탄당. 6분자 중 1분자는 포도당 합성에, 5분자는 RuBP 재생성에 쓰입니다.'],
+  glu:['포도당','PGAL 2분자로 포도당 1분자가 합성됩니다. 포도당 1분자를 합성하는 데 CO₂ 6분자, ATP 18분자, NADPH 12분자가 사용됩니다.'],
+};
+const pop=$('#popup');
+svg.addEventListener('click',ev=>{
+  const c=ev.target.closest('.comp');if(!c){pop.style.display='none';return;}
+  const d=INFO[c.dataset.id];if(!d)return;
+  pop.querySelector('h4').textContent=d[0];pop.querySelector('.c').innerHTML=d[1];
+  const r=$('#stage').getBoundingClientRect();let x=ev.clientX-r.left+12,y=ev.clientY-r.top+12;
+  pop.style.display='block';const w=pop.offsetWidth,h=pop.offsetHeight;
+  if(x+w>r.width-8)x=ev.clientX-r.left-w-12;if(y+h>r.height-8)y=Math.max(8,ev.clientY-r.top-h-12);
+  pop.style.left=Math.max(8,x)+'px';pop.style.top=y+'px';
+});
+pop.querySelector('.x').onclick=()=>pop.style.display='none';
+
+/* ---------- STEP MODE ---------- */
+const hplus=()=>showH(hCount+1), hminus=()=>showH(Math.max(4,hCount-1));
+const SPEC=`<div class="spec"><div class="bar"></div><div class="marks"><span>400nm</span><span>500</span><span>600</span><span>700nm</span></div><div class="abs"><span style="background:#e7e3ff">청자색광 흡수 ✔</span><span style="background:#e6f4dc">녹색광 반사 ✘</span><span style="background:#ffe3e3">적색광 흡수 ✔</span></div></div>`;
+const STEPS=[
+ {ph:'intro',t:'엽록체의 구조',hl:[],ov:1,
+  b:'광합성은 <b>엽록체</b>에서 일어납니다. 그림의 번호와 함께 확인하세요.<div class="terms"><div><i>1</i><b>외막</b> 엽록체를 둘러싼 바깥쪽 막</div><div><i>2</i><b>내막</b> 외막 안쪽의 막. 엽록체는 외막과 내막의 <b>이중막</b>으로 싸여 있다.</div><div><i>3</i><b>스트로마</b> 내막 안쪽을 채우고 있는 기질. 효소가 있어 <b>탄소 고정 반응</b>(캘빈 회로)이 일어난다.</div><div><i class="o">4</i><b>그라나</b> <b>타이라코이드가 동전처럼 여러 겹 쌓인 구조</b>. 명반응이 일어나는 곳</div><div><i>5</i><b>타이라코이드</b> 납작한 주머니 모양의 막 구조. 쌓여서 그라나를 이루고, 그라나 사이도 타이라코이드로 연결되어 있다.</div><div><i>6</i><b>타이라코이드 막</b> 광합성 색소(엽록소 등)·전자 전달계·ATP 합성 효소가 있어 <b>명반응</b>이 일어난다. 막 안쪽 공간이 <b>타이라코이드 내부</b>이다.</div></div>',
+  eq:'6CO₂ + 12H₂O → C₆H₁₂O₆ + 6O₂ + 6H₂O<br><small>(명반응에서 빛에너지 흡수)</small>',
+  q:'명반응과 탄소 고정 반응은 각각 엽록체의 어느 부분에서 일어날까요?',a:'명반응은 그라나(타이라코이드 막), 탄소 고정 반응은 스트로마에서 일어납니다.',flows:[]},
+ {ph:'light',t:'광합성 색소와 빛에너지 흡수',hl:['sun','psii','psi'],
+  b:'광계의 <b>집광 복합체</b>에는 엽록소 a, 엽록소 b, 보조 색소인 <b>카로티노이드</b>(카로틴, 잔토필)가 있어 빛에너지를 흡수합니다. 흡수된 빛에너지는 색소에서 색소로 전달되어 <b>반응 중심 색소</b>(한 쌍의 엽록소 a)에 모입니다.<br>엽록소는 주로 <b>청자색광과 적색광</b>을 흡수하고, 녹색광은 거의 흡수하지 않습니다.'+SPEC,
+  eq:'빛에너지 → 집광 복합체 → 반응 중심 색소(엽록소 a)',
+  q:'엥겔만의 실험에서 산소 세균이 많이 모인 곳은 어떤 빛이 비친 부분이었나요?',a:'청자색광과 적색광이 비친 부분입니다. 이 파장에서 광합성이 가장 활발하여 산소가 많이 발생했기 때문입니다.',
+  flows:[{f:photon2,every:1300},{f:photon2b,every:1300,off:450},{f:photon1,every:1300,off:850}]},
+ {ph:'light',t:'광계 Ⅱ: P680에서 고에너지 전자 방출',hl:['psii','acc2','etc'],
+  b:'빛에너지를 전달받은 광계 Ⅱ의 반응 중심 색소 <b>P680</b>(680nm 빛을 가장 잘 흡수하는 엽록소 a)은 <b>고에너지 전자를 방출하고 산화</b>됩니다.<br>이 전자는 <b>1차 전자 수용체</b>를 환원시키고, 1차 전자 수용체는 전자를 <b>전자 전달계</b>로 전달한 뒤 다시 산화됩니다.',
+  eq:'P680 → (빛) → 고에너지 전자 방출 → 1차 전자 수용체 → 전자 전달계',
+  q:'전자를 잃고 산화된 P680은 어디에서 전자를 받아 환원될까요?',a:'물의 광분해로 방출된 전자를 받아 환원됩니다. → 다음 단계',
+  flows:[{f:photon2,every:1700},{k:'e',p:'e_ps2full',every:1700,dur:1500,off:1400}]},
+ {ph:'light',t:'물의 광분해',hl:['water','psii'],
+  b:'산화된 P680은 <b>물이 분해될 때 방출된 전자</b>를 받아 환원됩니다. 이때 물이 분해되어<br>• <b>전자(e⁻)</b> → 산화된 P680에 공급<br>• <b>H⁺</b> → 타이라코이드 내부에 쌓임<br>• <b>O₂</b> → 부산물로 발생하여 방출',
+  eq:'H₂O → 2H⁺ + ½O₂ + 2e⁻',
+  q:'광합성에서 발생하는 산소(O₂)는 어디에서 유래할까요? (어떤 과학자가 밝혔나요?)',a:'물(H₂O)에서 유래합니다. 루벤이 산소 동위 원소(¹⁸O)를 이용한 실험으로 밝혔습니다.',
+  flows:[{k:'h2o',p:'water_e',every:2200,dur:500},{k:'e',p:'water_e',every:2200,dur:1100,off:500},{k:'h',p:'h_water',every:2200,dur:900,off:500,done:hplus},{k:'o2',p:'o2',every:4400,dur:2200,off:600}]},
+ {ph:'light',t:'전자 전달계와 H⁺ 농도 기울기',hl:['etc','psi'],
+  b:'광계 Ⅱ에서 방출된 고에너지 전자는 <b>전자 전달계</b>를 거치는 동안 <b>에너지를 방출</b>합니다. 이 에너지를 이용해 전자 전달계의 일부 운반체가 <b>스트로마에서 타이라코이드 안으로 H⁺를 운반</b>합니다.<br>그 결과 타이라코이드 안의 H⁺ 농도가 스트로마보다 높아져, 타이라코이드 막을 경계로 <b>H⁺ 농도 기울기</b>가 형성됩니다.<br>전자는 전자 전달계를 거쳐 광계 Ⅰ의 산화된 P700을 환원시킵니다.',
+  eq:'전자 전달 과정의 에너지 → H⁺ 이동 (스트로마 → 타이라코이드 내부)',
+  q:'타이라코이드 내부의 H⁺ 농도를 높이는 과정 2가지는?',a:'① 물의 광분해(H⁺ 생성) ② 전자 전달계를 통한 H⁺ 운반(스트로마 → 타이라코이드 내부)',
+  flows:[{k:'e',p:'e_mid',every:1500,dur:1800},{k:'h',p:'h_pump',every:750,dur:1200,off:300,done:hplus}]},
+ {ph:'light',t:'광계 Ⅰ: P700에서 고에너지 전자 방출',hl:['psi','acc1','etc2'],
+  b:'광계 Ⅰ도 빛에너지를 흡수하여 반응 중심 색소 <b>P700</b>(700nm 빛을 가장 잘 흡수하는 엽록소 a)이 <b>고에너지 전자를 방출하고 산화</b>됩니다. 전자는 광계 Ⅰ의 1차 전자 수용체를 거쳐 전자 전달계로 전달됩니다.<br>산화된 P700은 광계 Ⅱ에서 전자 전달계를 거쳐 온 전자를 받아 환원됩니다.',
+  eq:'P700 → (빛) → 고에너지 전자 방출 → 1차 전자 수용체 → 전자 전달계',
+  q:'광계 Ⅰ과 광계 Ⅱ 중 비순환적 전자 흐름에서 전자가 먼저 지나가는 광계는?',a:'광계 Ⅱ입니다. 전자는 H₂O → P680(광계 Ⅱ) → P700(광계 Ⅰ) → NADP⁺ 순으로 이동합니다.',
+  flows:[{f:photon1,every:1600},{k:'e',p:'e_to_p700',every:1600,dur:800,off:200},{k:'e',p:'e_ps1full',every:1600,dur:1300,off:1500}]},
+ {ph:'light',t:'NADPH 생성 (비순환적 전자 흐름)',hl:['etc2','nadp'],
+  b:'광계 Ⅰ에서 방출된 전자는 전자 전달계를 거쳐 최종적으로 <b>NADP⁺</b>에 전달되어 NADP⁺를 <b>NADPH로 환원</b>시킵니다.<br>반응 중심 엽록소 a에서 방출된 전자가 원래의 엽록소로 돌아가지 않으므로 <b>비순환적 전자 흐름</b>이라고 합니다. 광계 Ⅰ과 광계 Ⅱ가 모두 관여하며 <b>ATP, NADPH, O₂</b>가 생성됩니다.',
+  eq:'비순환적 전자 흐름: H₂O → P680 → P700 → NADP⁺',
+  q:'비순환적 전자 흐름에서 최종 전자 수용체는 무엇인가요?',a:'NADP⁺ (전자를 받아 NADPH로 환원됨)',
+  flows:[{k:'e',p:'e_etc2',every:1800,dur:700},{k:'e',p:'e_nadp',every:1800,dur:500,off:700},{k:'nadp',p:'nadp_in',every:1800,dur:800,off:300},{k:'h',p:'h_nadp',every:1800,dur:800,off:300},{k:'nadph',p:'nadph_out',every:1800,dur:1000,off:1250}]},
+ {ph:'light',t:'광인산화: ATP 합성',hl:['atps'],
+  b:'전자 전달 과정에서 나온 에너지로 형성된 <b>H⁺ 농도 기울기</b>에 따라, 타이라코이드 안의 H⁺가 <b>ATP 합성 효소</b>를 통해 스트로마로 <b>확산</b>됩니다. 이때 ADP와 무기 인산(Pi)이 결합하여 <b>ATP가 합성</b>됩니다.<br>이처럼 빛에너지에 의해 형성된 H⁺ 농도 기울기를 이용해 ATP를 합성하는 과정을 <b>광인산화</b>라고 합니다.',
+  eq:'H⁺ 확산 (타이라코이드 내부 → 스트로마)<br>ADP + Pi → ATP',
+  q:'타이라코이드 막의 H⁺ 농도 기울기가 사라지면 ATP 합성은 어떻게 될까요?',a:'ATP 합성 효소를 통한 H⁺의 확산이 일어나지 않으므로 ATP가 합성되지 않습니다.',
+  flows:[{k:'h',p:'h_atps',every:450,dur:1300,start:hminus},{k:'adp',p:'adp_in',every:1800,dur:800},{k:'atp',p:'atp_out',every:1800,dur:900,off:850}],rot:1},
+ {ph:'light',t:'순환적 전자 흐름',hl:['psi','acc1','etc','atps'],cyc:1,
+  b:'<b>광계 Ⅰ만 관여</b>합니다. 광계 Ⅰ이 빛에너지를 흡수하여 P700에서 방출된 고에너지 전자가 1차 전자 수용체를 환원시킨 후 <b>전자 전달계를 거쳐 P700으로 다시 돌아오므로</b> 순환적 전자 흐름이라고 합니다.<br>• 전자 전달계에서 H⁺ 농도 기울기가 형성되어 <b>ATP만 생성</b><br>• <b>NADPH는 생성되지 않음</b> (물의 광분해도 없어 O₂도 발생하지 않음)<br>• <b>NADPH가 충분할 때</b> ATP를 생성하기 위한 전자의 이동 경로',
+  eq:'순환적 전자 흐름: P700 → P700',
+  q:'순환적 전자 흐름과 비순환적 전자 흐름에서 공통으로 생성되는 물질은?',a:'ATP (둘 다 H⁺ 농도 기울기를 만들어 광인산화가 일어남). NADPH와 O₂는 비순환적 전자 흐름에서만 생성됩니다.',
+  flows:[{f:photon1,every:2800},{k:'e',p:'e_cyc',every:2800,dur:3400,off:1300},{k:'h',p:'h_pump',every:1400,dur:1200,done:hplus},{k:'h',p:'h_atps',every:1400,dur:1300,off:600,start:hminus},{k:'atp',p:'atp_out',every:2800,dur:900,off:1200}],rot:1},
+ {ph:'dark',t:'1단계: 탄소 고정',hl:['co2','rubisco','rubp','pg','calvin'],stoich:1,
+  b:'이제 스트로마의 <b>캘빈 회로</b>(탄소 고정 반응)입니다.<br>CO₂가 <b>루비스코</b>라는 효소의 작용으로 5탄소 화합물인 <b>RuBP</b>와 반응하여 3탄소 화합물인 <b>3PG</b>(3-인산 글리세르산) 2분자가 합성됩니다.',
+  eq:'3CO₂ + 3RuBP —(루비스코)→ 6 3PG<br><small>탄소 수: 3 + 15 = 18 = 6 × 3</small>',
+  q:'CO₂ 공급이 갑자기 중단되면 스트로마의 RuBP 양은 어떻게 될까요?',a:'증가합니다. CO₂가 없어 RuBP가 소모되지 않지만, 3PG → PGAL → RuBP 재생성은 한동안 계속되기 때문입니다. (② 조건 실험실에서 확인)',
+  flows:[{k:'co2',p:'co2',every:1600,dur:1000},{k:'pg',p:'fix',every:1600,dur:1500,off:1000,label:'3PG ×2'}]},
+ {ph:'dark',t:'2단계: 3PG 환원',hl:['pg','dpga','pgal','calvin','atps','nadp'],stoich:1,
+  b:'명반응 산물인 <b>ATP와 NADPH</b>를 이용하여 3PG를 <b>PGAL</b>로 환원시킵니다.<br>① 3PG가 ATP를 이용해 <b>DPGA</b>가 되고 ② DPGA가 NADPH의 전자를 받아 <b>PGAL</b>(글리세르알데하이드 3-인산)이 됩니다.<br>이때 생긴 ADP와 NADP⁺는 다시 명반응에 쓰입니다.',
+  eq:'6 3PG —(6ATP→6ADP)→ 6 DPGA —(6NADPH→6NADP⁺)→ 6 PGAL',
+  q:'빛이 차단되어 ATP와 NADPH가 공급되지 않으면 3PG의 양은 어떻게 될까요?',a:'증가합니다. 탄소 고정으로 3PG는 계속 만들어지지만(RuBP가 남아 있는 동안), PGAL로 환원되지 못해 쌓입니다.',
+  flows:[{k:'atp',p:'atp_red',every:1600,dur:1700},{k:'dpga',p:'red1',every:1600,dur:900,off:1600},{k:'nadph',p:'nadph_red',every:1600,dur:2300,off:300},{k:'pgal',p:'red2',every:1600,dur:900,off:2500},{k:'adp',p:'adp_back',every:1600,dur:1900,off:1800,label:'ADP'},{k:'nadp',p:'nadp_back',every:1600,dur:2100,off:2700}]},
+ {ph:'dark',t:'PGAL → 포도당 합성',hl:['pgal','glu'],stoich:1,
+  b:'캘빈 회로에서 직접 만들어지는 탄소 화합물은 포도당이 아니라 3탄당인 <b>PGAL</b>입니다.<br>6분자의 PGAL 중 <b>1분자</b>는 회로를 빠져나와 포도당 합성에 쓰이고, 나머지 <b>5분자</b>는 RuBP 재생성에 쓰입니다.<br>PGAL 1분자를 합성하려면 CO₂ 3분자가 고정되어야 하므로 <b>회로가 3회</b> 돌아야 합니다. 포도당 1분자에는 <b>PGAL 2분자</b>가 필요합니다.',
+  eq:'PGAL 1분자 생성: CO₂ 3, ATP 9, NADPH 6<br>2 PGAL → 포도당(C₆H₁₂O₆) 1분자',
+  q:'포도당 1분자를 합성하는 데 필요한 CO₂, ATP, NADPH는 각각 몇 분자일까요?',a:'CO₂ 6분자, ATP 18분자, NADPH 12분자 (PGAL 1분자에 필요한 양의 2배)',
+  flows:[{k:'pgal',p:'glu',every:2600,dur:1300},{k:'glu',p:'glu',every:5200,dur:1300,off:1350,label:'포도당'}]},
+ {ph:'dark',t:'3단계: RuBP 재생성',hl:['pgal','rubp','calvin','atps'],stoich:1,
+  b:'PGAL 중 일부(5분자)가 일련의 화학 반응을 거쳐 <b>RuBP</b>(3분자)로 전환되며, 이 과정에 <b>ATP</b>가 사용됩니다(NADPH는 사용되지 않음).<br>재생된 RuBP가 새로운 CO₂와 결합하면서 탄소 고정 반응이 계속 진행됩니다.',
+  eq:'5 PGAL —(3ATP→3ADP)→ 3 RuBP<br><small>탄소 수: 5 × 3 = 15 = 3 × 5</small>',
+  q:'캘빈 회로에서 PGAL 1분자를 만드는 데 ATP가 9분자 필요한 이유는?',a:'2단계(3PG 환원)에서 ATP 6분자, 3단계(RuBP 재생성)에서 ATP 3분자가 사용되기 때문입니다.',
+  flows:[{k:'atp',p:'atp_reg',every:1700,dur:1500},{k:'rubp',p:'reg',every:1700,dur:1600,off:1300},{k:'adp',p:'adp_back2',every:1700,dur:1600,off:1500,label:'ADP'}]},
+ {ph:'all',t:'전체 과정 한눈에 보기',hl:[],all:1,stoich:1,
+  b:'<b>명반응</b>(타이라코이드 막): 빛이 필요하며 ATP, NADPH, O₂가 생성됩니다.<br><b>탄소 고정 반응</b>(스트로마): ATP, NADPH를 이용하여 CO₂를 고정하여 포도당을 합성합니다.<br><br>명반응이 일어나지 않으면 ATP와 NADPH가 없어 <b>탄소 고정 반응이 정지</b>되고, 탄소 고정 반응이 일어나지 않으면 ADP와 NADP⁺가 공급되지 않아 <b>명반응이 정지</b>됩니다. 즉, 두 반응은 <b>함께 일어나야 지속</b>될 수 있습니다.<br><br>👉 <b>② 조건 실험실</b>에서 빛과 CO₂를 바꾸고 벤슨의 실험도 재현해 보세요!',
+  eq:'6CO₂ + 12NADPH + 12H⁺ —(18ATP→18ADP)→ C₆H₁₂O₆ + 6H₂O + 12NADP⁺',
+  q:'비추던 빛을 없애도 광합성(CO₂ 고정)이 잠깐 동안 멈추지 않는 까닭은?',a:'빛이 있을 때 미리 만들어 둔 에너지원(ATP와 NADPH)이 남아 있기 때문입니다.',
+  flows:[{f:photon2,every:1300},{f:photon1,every:1300,off:400},
+    {k:'e',p:'e_full',every:1300,dur:4200,off:900},{k:'h',p:'h_pump',every:900,dur:1200,done:hplus},{k:'h',p:'h_water',every:1800,dur:800,done:hplus},{k:'o2',p:'o2',every:3600,dur:2200},
+    {k:'h',p:'h_atps',every:700,dur:1300,start:hminus},{k:'atp',p:'atp_red',every:1600,dur:2000},{k:'nadph',p:'nadph_red',every:1600,dur:2400,off:400},{k:'atp',p:'atp_reg',every:2600,dur:1700,off:800},
+    {k:'co2',p:'co2',every:1600,dur:1000},{k:'pg',p:'fix',every:1600,dur:1500,off:1000},{k:'dpga',p:'red1',every:1600,dur:900,off:300},{k:'pgal',p:'red2',every:1600,dur:900,off:1200},{k:'rubp',p:'reg',every:1600,dur:1600,off:600},{k:'glu',p:'glu',every:4800,dur:1300,off:200,label:'포도당'},
+    {k:'adp',p:'adp_back',every:1800,dur:2000,off:900,label:'ADP'},{k:'nadp',p:'nadp_back',every:1800,dur:2200,off:1200}],rot:1},
+];
+const PHL={intro:['도입','intro'],light:['명반응','light'],dark:['탄소 고정 반응','dark'],all:['정리','intro']};
+let mode='step',cur=0,stepClock=0,flowNext=[],auto=null;
+const sl=$('#stepList');
+STEPS.forEach((s,i)=>{const b=document.createElement('button');b.textContent=i+'. '+s.t;b.className=s.ph;b.onclick=()=>goStep(i);sl.appendChild(b);});
+function setHL(ids,dimAll){
+  $$('.comp,.lbl').forEach(c=>c.classList.remove('hl'));
+  world.classList.toggle('dim',dimAll);
+  ids.forEach(id=>{const el=$('#c-'+id);el&&el.classList.add('hl');});
+}
+function goStep(i){
+  cur=Math.max(0,Math.min(STEPS.length-1,i));const s=STEPS[cur];
+  clearTokens();stepClock=0;flowNext=s.flows.map(f=>f.off||0);
+  $('#sNo').innerHTML=`STEP ${cur} / ${STEPS.length-1}<span class="phase ${PHL[s.ph][1]}">${PHL[s.ph][0]}</span>`;
+  $('#sTitle').textContent=s.t;$('#sBody').innerHTML=s.b;$('#sEq').innerHTML=s.eq;
+  const th=$('#sThink');th.classList.remove('open');th.querySelector('.q').textContent='🤔 생각해 보기: '+s.q;th.querySelector('.a').textContent=s.a;th.querySelector('button').textContent='정답 보기';
+  $('#overview').setAttribute('opacity',s.ov?1:0);
+  setHL(s.hl,!s.all);
+  $('#cycguide').setAttribute('opacity',s.cyc?.85:0);
+  $('#stoich').style.display=s.stoich?'':'none';
+  const hl={0:0,1:0,2:0,3:3,4:8,5:12,6:14,7:20,8:16,13:18};showH(hl[cur]!=null?hl[cur]:10);
+  $$('#stepList button').forEach((b,j)=>b.classList.toggle('on',j===cur));
+  $('#prevBtn').disabled=cur===0;$('#nextBtn').textContent=cur===STEPS.length-1?'처음으로 ↺':'다음 단계 ▶';
+  setNodeSizes(null);setSun(1);$('#c-co2').style.opacity='';
+}
+$('#prevBtn').onclick=()=>goStep(cur-1);
+$('#nextBtn').onclick=()=>goStep(cur===STEPS.length-1?0:cur+1);
+$('#sThink button').onclick=e=>{const th=$('#sThink');th.classList.toggle('open');e.target.textContent=th.classList.contains('open')?'정답 숨기기':'정답 보기';};
+$('#autoBtn').onclick=()=>{if(auto){clearInterval(auto);auto=null;$('#autoBtn').classList.remove('on');}else{auto=setInterval(()=>goStep(cur===STEPS.length-1?0:cur+1),10000);$('#autoBtn').classList.add('on');}};
+let rotA=0;
+function stepModeTick(dms){
+  const s=STEPS[cur];stepClock+=dms;
+  s.flows.forEach((f,i)=>{if(stepClock>=flowNext[i]){if(f.f)f.f();else spawn(f.k,f.p,f.dur,{done:f.done,start:f.start,label:f.label});flowNext[i]+=f.every;}});
+  if(s.rot){rotA=(rotA+dms*.25)%360;$('#rotor').setAttribute('transform',`rotate(${rotA} 630 311)`);}
+}
+
+/* ---------- EXPERIMENT MODE: model ---------- */
+const AT=60,NT=40,K={k1:0.12,k2:0.25,k3:0.3};
+let S,prm={light:1,co2:1,block:false,supply:false},simT=0,hist=[],events=[],speed=1,acc={},lastR={},V1REF=0.87;
+function model(dt){
+  const s=S,L=prm.light,C=prm.co2;
+  const ADPf=(AT-s.ATP)/AT,NADPf=(NT-s.NADPH)/NT;
+  const ve=2.2*L*NADPf, vc=0.9*L*(1-NADPf)*ADPf, vatp=0.05*s.H*ADPf, vleak=0.01*s.H;
+  const bl=prm.block?0:1, ATPf=bl*s.ATP/AT, NADPHf=bl*s.NADPH/NT;
+  const v1=K.k1*C*s.RuBP, v2a=K.k2*s.PG*ATPf, v2b=0.6*s.DP*NADPHf, v3=K.k3*s.G3P*ATPf;
+  const Ct=5*s.RuBP+3*s.PG+3*s.DP+3*s.G3P, v4=0.02*s.G3P*Math.pow(Ct/260,3);
+  s.NADPH+=(ve-v2b)*dt; s.O2+=ve/2*dt; s.H+=(6*ve+4*vc-4*vatp-vleak)*dt; s.ATP+=(vatp-v2a-v3)*dt;
+  s.RuBP+=(v3-v1)*dt; s.PG+=(2*v1-v2a)*dt; s.DP+=(v2a-v2b)*dt; s.G3P+=(v2b-5/3*v3-v4)*dt; s.glu+=v4/2*dt;
+  if(prm.supply){s.ATP+=(AT*.9-s.ATP)*.5*dt; s.NADPH+=(NT*.9-s.NADPH)*.5*dt;}
+  for(const k of ['ATP','NADPH','H','RuBP','PG','DP','G3P'])s[k]=Math.max(0,s[k]);
+  s.ATP=Math.min(AT,s.ATP);s.NADPH=Math.min(NT,s.NADPH);s.H=Math.min(140,s.H);
+  simT+=dt; return lastR={ve,vc,vatp,v1,v2a,v2b,v3,v4};
+}
+function freshState(){return {ATP:12,NADPH:9,H:72,RuBP:8,PG:38,DP:12,G3P:15,glu:0,O2:0};}
+function settle(sec){for(let i=0;i<sec*20;i++)model(0.05);}
+function resetSim(){S=freshState();const keep={...prm};prm={light:1,co2:1,block:false,supply:false};settle(300);V1REF=lastR.v1||0.87;prm=keep;settle(0);
+  S.glu=0;S.O2=0;simT=0;hist=[];events=[];acc={};}
+function setSun(on){$('#sun').style.opacity=Math.max(.15,on);$('#sunOff').setAttribute('opacity',on<.05?1:0);}
+function setNodeSizes(s){
+  const ids=['rubp','pg','dpga','pgal'];
+  if(!s){ids.forEach(i=>$('#n-'+i).setAttribute('r',28));$('#t-rubp').textContent='C₅';['pg','dpga','pgal'].forEach(i=>$('#t-'+i).textContent='C₃');$('#t-glu').textContent='PGAL 2분자 → 1분자';return;}
+  const set=(id,v,max)=>{$('#n-'+id).setAttribute('r',(14+Math.sqrt(Math.min(v,max*1.5)/max)*24).toFixed(1));$('#t-'+id).textContent=v.toFixed(0);};
+  set('rubp',s.RuBP,40);set('pg',s.PG,60);set('dpga',s.DP,30);set('pgal',s.G3P,30);
+  $('#t-glu').textContent='누적 '+s.glu.toFixed(1);
+}
+function emit(key,rate,dt,fn){acc[key]=(acc[key]||0)+rate*dt;let n=0;while(acc[key]>=1&&n<4){acc[key]-=1;fn();n++;}if(acc[key]>3)acc[key]=0;}
+function expAnim(r,dt){
+  const L=prm.light;
+  emit('ph2',L*1.6,dt,()=>(Math.random()<.5?photon2:photon2b)());
+  emit('ph1',L*1.6,dt,photon1);
+  emit('e',r.ve*.9,dt,()=>spawn('e','e_full',4200));
+  emit('ec',r.vc*1.4,dt,()=>spawn('e','e_cyc',3400));
+  emit('hp',(r.ve*6+r.vc*4)*.18,dt,()=>spawn('h','h_pump',1200));
+  emit('hw',r.ve*.6,dt,()=>spawn('h','h_water',800));
+  emit('o2',r.ve*.35,dt,()=>spawn('o2','o2',2200));
+  emit('ha',r.vatp*4*.18,dt,()=>spawn('h','h_atps',1300));
+  emit('atp',r.vatp*.5,dt,()=>spawn('atp','atp_out',900));
+  emit('nadph',r.ve*.5,dt,()=>spawn('nadph','nadph_out',900));
+  if(!prm.block){
+    emit('atpr',r.v2a*.45,dt,()=>spawn('atp','atp_red',1900));
+    emit('nadphr',r.v2b*.45,dt,()=>spawn('nadph','nadph_red',2300));
+    emit('atpg',r.v3*.45,dt,()=>spawn('atp','atp_reg',1600));
+    emit('adpb',(r.v2a+r.v3)*.35,dt,()=>spawn('adp','adp_back',2000,{label:'ADP'}));
+    emit('nadpb',r.v2b*.35,dt,()=>spawn('nadp','nadp_back',2200));
+  }
+  emit('co2',r.v1*1.1,dt,()=>spawn('co2','co2',1000));
+  emit('fix',r.v1*1.1,dt,()=>spawn('pg','fix',1500));
+  emit('red1',r.v2a*.55,dt,()=>spawn('dpga','red1',900));
+  emit('red2',r.v2b*.55,dt,()=>spawn('pgal','red2',900));
+  emit('reg',r.v3*.9,dt,()=>spawn('rubp','reg',1600));
+  emit('glu',r.v4*2.5,dt,()=>spawn('glu','glu',1300,{label:'포도당'}));
+  rotA=(rotA+r.vatp*dt*90)%360;$('#rotor').setAttribute('transform',`rotate(${rotA} 630 311)`);
+  showH(S.H/90*hdots.length);
+  setNodeSizes(S);setSun(prm.light);
+  $('#cycguide').setAttribute('opacity',Math.min(.85,r.vc*2));
+  $('#c-co2').style.opacity=.25+.75*prm.co2;
+}
+
+/* observations */
+function observe(r){
+  const o=[];const L=prm.light,C=prm.co2;const lightOff=L<.05,co2Off=C<.05;
+  if(runner){o.push(`<b>벤슨의 실험 진행 중 — ${runner.cur?runner.cur.lab:''}</b>`);}
+  if(lightOff&&!prm.supply)o.push('빛이 없어 광계가 빛에너지를 흡수하지 못함 → <b>명반응 정지</b> (ATP·NADPH·O₂ 생성 중단)');
+  if(lightOff&&!prm.supply&&!co2Off&&(S.ATP>3||S.NADPH>2))o.push('빛이 있을 때 만들어 둔 <b>ATP·NADPH가 남아 있어</b> CO₂ 고정이 잠깐 계속됨');
+  if(prm.supply&&lightOff)o.push('빛은 없지만 ATP·NADPH를 공급 → <b>탄소 고정 반응은 계속</b> (빛이 직접 필요하지 않음)');
+  if(prm.block)o.push('ATP·NADPH가 탄소 고정 반응에 공급되지 않음 → 3PG 환원·RuBP 재생성 정지');
+  if(prm.block&&!lightOff)o.push('ADP와 NADP⁺가 다시 공급되지 않아 <b>명반응도 점점 정지</b> (O₂ 발생 감소)');
+  if(co2Off)o.push('CO₂가 없어 RuBP가 고정되지 못함 → <b>RuBP 증가, 3PG 감소</b>');
+  if(co2Off&&!lightOff&&!prm.block)o.push('탄소 고정 반응이 멈추면 ADP와 NADP⁺가 공급되지 않아 <b>명반응도 감소</b> (O₂ 발생 감소)');
+  if(((lightOff&&!prm.supply)||prm.block)&&!co2Off)o.push('RuBP는 CO₂와 반응해 소모되지만 재생성이 안 됨 → <b>RuBP 감소, 3PG 증가</b>');
+  if(o.length===(runner?1:0))o.push('명반응과 탄소 고정 반응이 함께 일어나고 있습니다. 명반응에서 만든 ATP·NADPH는 탄소 고정 반응에 쓰이고, ADP·NADP⁺는 다시 명반응으로 돌아갑니다.');
+  $('#obs').innerHTML='<b>🔬 지금 일어나는 일</b><ul>'+o.map(x=>'<li>'+x+'</li>').join('')+'</ul>'+(bensonNote?`<div style="margin-top:6px;padding-top:6px;border-top:1px dashed #e0cf86">${bensonNote}</div>`:'');
+}
+
+/* controls */
+const lightEl=$('#light'),co2El=$('#co2'),blockEl=$('#block'),supplyEl=$('#supply');
+function syncFromUI(evTxt){
+  prm.light=lightEl.value/100;prm.co2=co2El.value/100;prm.block=blockEl.checked;prm.supply=supplyEl.checked;
+  $('#lightVal').textContent=lightEl.value+'%';$('#co2Val').textContent=co2El.value+'%';
+  if(evTxt)addEvent(evTxt);
+}
+function addEvent(txt){const last=events[events.length-1];if(last&&simT-last.t<0.8)last.txt=txt;else events.push({t:simT,txt});}
+const userChange=fn=>()=>{stopRunner();fn();};
+lightEl.oninput=()=>{stopRunner();syncFromUI();};lightEl.onchange=()=>syncFromUI('빛 '+lightEl.value+'%');
+co2El.oninput=()=>{stopRunner();syncFromUI();};co2El.onchange=()=>syncFromUI('CO₂ '+co2El.value+'%');
+blockEl.onchange=userChange(()=>syncFromUI(blockEl.checked?'산물 공급 차단':'차단 해제'));
+supplyEl.onchange=userChange(()=>syncFromUI(supplyEl.checked?'ATP·NADPH 공급':'공급 중단'));
+const PRESETS={normal:[100,100,0,0,'정상'],dark:[0,100,0,0,'빛 차단'],noco2:[100,0,0,0,'CO₂ 차단'],darksupply:[0,100,0,1,'어둠+ATP·NADPH'],block:[100,100,1,0,'산물 공급 차단']};
+function applyCond(l,c,b,s,txt){lightEl.value=l;co2El.value=c;blockEl.checked=!!b;supplyEl.checked=!!s;syncFromUI(txt);}
+$$('.preset').forEach(b=>b.onclick=()=>{stopRunner();const p=PRESETS[b.dataset.p];applyCond(...p);});
+function setSpeed(v){speed=v;$$('.speed [data-s]').forEach(x=>x.classList.toggle('on',+x.dataset.s===v));}
+$$('.speed [data-s]').forEach(b=>b.onclick=()=>setSpeed(+b.dataset.s));
+$('#resetBtn').onclick=()=>{stopRunner();clearTokens();applyCond(100,100,0,0);resetSim();$('#predResult').style.display='none';bensonNote='';};
+
+/* Benson runner */
+let runner=null,bensonNote='';
+const BENSON={
+  ga:{phases:[{lab:'A 빛 없음·CO₂ 공급',l:0,c:100},{lab:'B 빛 있음·CO₂ 차단',l:100,c:0},{lab:'C 빛 없음·CO₂ 공급',l:0,c:100}],
+    note:'<b>(가) 해석</b> A와 C는 같은 조건(빛 없음·CO₂ 공급)인데 결과가 다릅니다. A 이전에는 빛이 없어 명반응이 일어나지 않았지만, C 이전(B 구간)에는 빛이 있어 명반응이 일어났기 때문입니다. B에서 합성된 명반응 산물(<b>ATP와 NADPH</b>)이 C에서 탄소 고정 반응에 공급되어 CO₂가 고정되었다가, 산물이 소모되면 다시 멈춥니다.'},
+  na:{phases:[{lab:'D 빛 없음·CO₂ 공급',l:0,c:100},{lab:'E 빛 있음·CO₂ 차단',l:100,c:0},{lab:'F 빛 있음·CO₂ 공급',l:100,c:100}],
+    note:'<b>(나) 해석</b> C 구간과 달리 F 구간에서는 빛을 계속 비추면서 CO₂를 계속 공급했기 때문에 광합성이 계속 일어납니다. → 광합성이 지속되려면 <b>빛과 CO₂가 모두 필요</b>합니다.'},
+};
+const PH_DUR=25;
+function startBenson(key){
+  clearTokens();setSpeed(speed||1);
+  S=freshState();prm={light:0,co2:1,block:false,supply:false};settle(400);
+  S.glu=0;S.O2=0;simT=0;hist=[];events=[];acc={};
+  runner={key,i:-1,cur:null};bensonNote='';$('#predResult').style.display='none';
+}
+function stopRunner(){runner=null;}
+function tickRunner(){
+  if(!runner)return;const B=BENSON[runner.key];const i=Math.floor(simT/PH_DUR);
+  if(i>=B.phases.length){bensonNote=B.note;runner=null;applyCond(lightEl.value,co2El.value,0,0);return;}
+  if(i!==runner.i){runner.i=i;runner.cur=B.phases[i];const p=runner.cur;applyCond(p.l,p.c,0,0,p.lab);}
+}
+$$('.benson [data-b]').forEach(b=>b.onclick=()=>startBenson(b.dataset.b));
+
+/* prediction */
+const pred={};
+$$('.seg').forEach(sg=>sg.querySelectorAll('button').forEach(b=>b.onclick=()=>{pred[sg.dataset.k]=b.dataset.v;sg.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));}));
+let predRun=null;
+$('#predGo').onclick=()=>{
+  const res=$('#predResult');
+  if(!pred.rubp||!pred.pg){res.style.display='block';res.innerHTML='RuBP와 3PG의 변화를 먼저 예측해 주세요.';return;}
+  stopRunner();
+  const sc=$('#predScenario').value;
+  const names={lightoff:'빛 끄기',co2off:'CO₂ 끊기',lighton:'빛 켜기',co2on:'CO₂ 공급'};
+  if(sc==='lightoff')lightEl.value=0;if(sc==='lighton')lightEl.value=100;if(sc==='co2off')co2El.value=0;if(sc==='co2on')co2El.value=100;
+  if(speed===0)setSpeed(1);
+  predRun={t0:simT,base:{rubp:S.RuBP,pg:S.PG},sc,p:{...pred}};
+  syncFromUI('예측: '+names[sc]);
+  res.style.display='block';res.innerHTML='⏳ 실험 진행 중… 그래프를 지켜보세요.';
+};
+function checkPred(){
+  if(!predRun||simT-predRun.t0<12)return;
+  const dir=(a,b)=>{const d=(b-a)/Math.max(a,1);return d>.08?'up':d<-.08?'down':'same';};
+  const real={rubp:dir(predRun.base.rubp,S.RuBP),pg:dir(predRun.base.pg,S.PG)};
+  const W={up:'증가 ▲',down:'감소 ▼',same:'변화 없음'};
+  const why={lightoff:'빛이 없으면 명반응이 정지하여 ATP와 NADPH가 부족해집니다. 3PG는 PGAL로 환원되지 못해 쌓이고, RuBP는 CO₂ 고정에 계속 쓰이지만 재생성(ATP 필요)이 안 되어 줄어듭니다.',
+    co2off:'CO₂가 없으면 RuBP가 고정에 쓰이지 않는데 재생성은 계속되어 RuBP가 늘어납니다. 3PG는 새로 만들어지지 않고 PGAL로 계속 환원되어 줄어듭니다.',
+    lighton:'ATP와 NADPH가 다시 공급되어 쌓였던 3PG가 환원되고(감소), RuBP 재생성이 다시 일어나 RuBP가 늘어납니다.',
+    co2on:'다시 CO₂ 고정이 일어나 RuBP가 소모되고(감소) 3PG가 만들어져 늘어납니다.'};
+  const ok=k=>predRun.p[k]===real[k]?'✅':'❌';
+  $('#predResult').innerHTML=`<b>결과</b><br>RuBP: 예측 ${W[predRun.p.rubp]} → 실제 <b>${W[real.rubp]}</b> ${ok('rubp')}<br>3PG: 예측 ${W[predRun.p.pg]} → 실제 <b>${W[real.pg]}</b> ${ok('pg')}<br><span style="color:#4b524d">${why[predRun.sc]}</span>`;
+  predRun=null;
+}
+
+/* ---------- charts ---------- */
+const SER=[{k:'RuBP',c:'#2a78d6',n:'RuBP',on:true},{k:'PG',c:'#eb6834',n:'3PG',on:true},{k:'ATP',c:'#1baf7a',n:'ATP',on:true},{k:'NADPH',c:'#eda100',n:'NADPH',on:true}];
+const RATE=[{k:'v1',c:'#2b8a3e',n:'광합성 속도',on:true}];
+const sb=$('#seriesBtns');
+SER.forEach(s=>{const b=document.createElement('button');b.className='series-btn';b.innerHTML=`<i style="background:${s.c}"></i>${s.n}`;b.onclick=()=>{s.on=!s.on;b.classList.toggle('off',!s.on);};sb.appendChild(b);});
+const WIN=90;
+function makeChart(cv,tipEl,series,ymax,step,showEvents,unit){
+  const ctx=cv.getContext('2d');const st={hover:null};
+  cv.addEventListener('mousemove',e=>st.hover=e.offsetX);cv.addEventListener('mouseleave',()=>st.hover=null);
+  st.draw=()=>{
+    const dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if(!W)return;
+    if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}
+    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+    const pl=40,pr=86,pt=showEvents?16:8,pb=22,w=W-pl-pr,h=H-pt-pb;
+    const t1=Math.max(WIN,simT),t0=t1-WIN;
+    const X=t=>pl+(t-t0)/WIN*w,Y=v=>pt+h-Math.min(v,ymax)/ymax*h;
+    const vis=hist.filter(p=>p.t>=t0);
+    // dark shading
+    ctx.fillStyle='#e9e8e2';let ds=null;
+    for(let i=0;i<vis.length;i++){const d=vis[i].L<.05;if(d&&ds===null)ds=vis[i].t;if((!d||i===vis.length-1)&&ds!==null){const te=d?vis[i].t:vis[i].t;ctx.fillRect(X(ds),pt,X(te)-X(ds),h);ds=null;}}
+    ctx.font='11px "Noto Sans KR",sans-serif';ctx.strokeStyle='#e3e2dc';ctx.fillStyle='#8a908b';ctx.lineWidth=1;
+    for(let v=0;v<=ymax;v+=step){ctx.beginPath();ctx.moveTo(pl,Y(v));ctx.lineTo(pl+w,Y(v));ctx.stroke();ctx.textAlign='right';ctx.fillText(v,pl-6,Y(v)+4);}
+    ctx.textAlign='center';ctx.fillStyle='#8a908b';for(let t=Math.ceil(t0/15)*15;t<=t1;t+=15){ctx.fillText(t+'초',X(t),H-6);}
+    for(const e of events){if(e.t<t0)continue;const x=X(e.t);ctx.strokeStyle='#9aa19c';ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(x,pt);ctx.lineTo(x,pt+h);ctx.stroke();ctx.setLineDash([]);
+      if(showEvents){ctx.fillStyle='#3a403c';ctx.textAlign='left';ctx.font='bold 11px "Noto Sans KR",sans-serif';ctx.fillText(e.txt,x+4,pt+2);ctx.font='11px "Noto Sans KR",sans-serif';}}
+    const labels=[];
+    for(const s of series){if(!s.on||vis.length<2)continue;ctx.strokeStyle=s.c;ctx.lineWidth=2;ctx.lineJoin='round';ctx.beginPath();vis.forEach((p,i)=>{const x=X(p.t),y=Y(p[s.k]);i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke();
+      const lp=vis[vis.length-1];labels.push({y:Y(lp[s.k]),y0:Y(lp[s.k]),x:X(lp.t),s});}
+    labels.sort((a,b)=>a.y-b.y);for(let i=1;i<labels.length;i++)if(labels[i].y-labels[i-1].y<13)labels[i].y=labels[i-1].y+13;
+    if(labels.length){const lim=pt+h+2;labels[labels.length-1].y=Math.min(labels[labels.length-1].y,lim);for(let i=labels.length-2;i>=0;i--)labels[i].y=Math.min(labels[i].y,labels[i+1].y-13);}
+    for(const l of labels){ctx.fillStyle=l.s.c;ctx.beginPath();ctx.arc(l.x,l.y0,3.5,0,7);ctx.fill();ctx.fillStyle='#2b302d';ctx.textAlign='left';ctx.font='bold 11px "Noto Sans KR",sans-serif';ctx.fillText(l.s.n,l.x+7,l.y+4);ctx.font='11px "Noto Sans KR",sans-serif';}
+    if(st.hover!=null&&vis.length&&st.hover>=pl&&st.hover<=pl+w){
+      const tt=t0+(st.hover-pl)/w*WIN;let best=vis[0];for(const p of vis)if(Math.abs(p.t-tt)<Math.abs(best.t-tt))best=p;
+      const x=X(best.t);ctx.strokeStyle='#5b6b60';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,pt);ctx.lineTo(x,pt+h);ctx.stroke();
+      for(const s of series)if(s.on){ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x,Y(best[s.k]),5,0,7);ctx.fill();ctx.fillStyle=s.c;ctx.beginPath();ctx.arc(x,Y(best[s.k]),3.5,0,7);ctx.fill();}
+      tipEl.style.display='block';tipEl.innerHTML=`<b>${best.t.toFixed(1)}초</b> ${best.L<.05?'· 빛 없음':''}<br>`+series.filter(s=>s.on).map(s=>`<span style="display:inline-block;width:10px;height:3px;background:${s.c};vertical-align:middle;margin-right:5px"></span>${s.n} <b>${best[s.k].toFixed(unit?0:1)}</b>`).join('<br>');
+      let lx=x+12;if(lx+tipEl.offsetWidth>W)lx=x-12-tipEl.offsetWidth;tipEl.style.left=lx+'px';tipEl.style.top='14px';
+    } else tipEl.style.display='none';
+  };
+  return st;
+}
+const ch1=makeChart($('#chart'),$('#tip'),SER,60,15,true);
+const ch2=makeChart($('#chart2'),$('#tip2'),RATE,250,50,false,1);
+
+function readouts(r){
+  const items=[['RuBP',S.RuBP.toFixed(1),'C₅'],['3PG',S.PG.toFixed(1),'C₃'],['DPGA',S.DP.toFixed(1),'C₃'],['PGAL',S.G3P.toFixed(1),'C₃'],['ATP',S.ATP.toFixed(1),'ADP '+(AT-S.ATP).toFixed(1)],['NADPH',S.NADPH.toFixed(1),'NADP⁺ '+(NT-S.NADPH).toFixed(1)],
+    ['광합성 속도',(r.v1/V1REF*100).toFixed(0),'정상 = 100'],['O₂ 발생 속도',(r.ve/2*10).toFixed(1),'누적 '+S.O2.toFixed(0)],['포도당',S.glu.toFixed(1),'누적 합성량'],['H⁺ 기울기',S.H.toFixed(0),'상댓값']];
+  $('#readouts').innerHTML=items.map(i=>`<div class="ro"><div class="k">${i[0]}</div><div class="v">${i[1]}</div><div class="t">${i[2]}</div></div>`).join('');
+}
+
+/* ---------- mode & loop ---------- */
+function setMode(m){
+  mode=m;clearTokens();pop.style.display='none';
+  $('#tabStep').classList.toggle('on',m==='step');$('#tabExp').classList.toggle('on',m==='exp');
+  $('#stepPanel').classList.toggle('hidden',m!=='step');$('#expPanel').classList.toggle('hidden',m!=='exp');$('#chartCard').classList.toggle('hidden',m!=='exp');
+  if(auto){clearInterval(auto);auto=null;$('#autoBtn').classList.remove('on');}
+  if(m==='step')goStep(cur);
+  else{$('#overview').setAttribute('opacity',0);setHL([],false);$('#cycguide').setAttribute('opacity',0);$('#stoich').style.display='none';syncFromUI();}
+}
+$('#tabStep').onclick=()=>setMode('step');$('#tabExp').onclick=()=>setMode('exp');
+
+let last=performance.now(),uiT=0,histT=0;
+function loop(now){
+  const dms=Math.min(100,now-last);last=now;
+  if(mode==='step'){stepModeTick(dms);stepTokens(dms);}
+  else{
+    const simDt=dms/1000*speed;let r=lastR;const n=Math.ceil(simDt/0.05);
+    for(let i=0;i<n;i++){r=model(simDt/n);}
+    tickRunner();
+    if(speed>0)expAnim(r,dms/1000*Math.min(speed,2));
+    histT+=simDt;if(speed>0&&(histT>=.25||!hist.length)){histT=0;hist.push({t:simT,L:prm.light,RuBP:S.RuBP,PG:S.PG,ATP:S.ATP,NADPH:S.NADPH,v1:r.v1/V1REF*100});if(hist.length>3000)hist.shift();}
+    stepTokens(dms*(speed===0?0:Math.min(speed,2)));
+    uiT+=dms;if(uiT>250){uiT=0;observe(r);readouts(r);checkPred();}
+    ch1.draw();ch2.draw();
+  }
+  requestAnimationFrame(loop);
+}
+resetSim();goStep(0);requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
